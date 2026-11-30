@@ -1,5 +1,1402 @@
 # AMBIT — Master Project Context Document
 
+# AMBIT — THE MASTER PRODUCT VISION & SYSTEM CONSTITUTION
+
+**Document purpose:** Establish the definitive product philosophy, identity, functional vision, system behaviour, architectural principles, and long-term direction of AMBIT.
+
+**Audience:** Product developers, software architects, designers, contributors, and AI engineering agents, including Claude, OpenAI Codex, DeepSeek, and future development systems.
+
+**Document authority:** This document defines the intended product. The actual repository, database schema, implementation reports, and verified deployment state define what currently exists. When these disagree, document the discrepancy and resolve it deliberately. Never pretend an intended feature is already implemented.
+
+---
+
+# 1. WHAT IS AMBIT?
+
+## 1.1 The Definition
+
+AMBIT is an intelligent personal operating system designed to help individuals capture, organize, understand, plan, and manage their personal and professional lives through one connected environment.
+
+It combines the capabilities of:
+
+- A personal task management system.
+- A structured note-taking and knowledge management environment.
+- A recurring habit and routine management system.
+- A project and responsibility management system.
+- A personal planning and scheduling environment.
+- A productivity analytics and reflection system.
+- An AI-powered contextual assistant.
+- An evolving personal memory and intelligence system.
+
+However, AMBIT is not intended to be a collection of unrelated productivity tools placed inside one interface.
+
+Its purpose is to connect these capabilities into one coherent system where information, commitments, routines, responsibilities, and outcomes are related to one another.
+
+**AMBIT is an external brain that helps people manage the complexity of their lives.**
+
+It should reduce the mental effort required to remember, organize, prioritize, and execute commitments.
+
+It should help users move from scattered thoughts to structured information, from structured information to meaningful action, and from completed actions to a better understanding of their own progress.
+
+## 1.2 The One-Sentence Vision
+
+**AMBIT is an intelligent personal operating system that captures what you think, organizes what you need to do, understands what matters to you, and helps you make progress on the life you are building.**
+
+## 1.3 The Fundamental Philosophy
+
+Most productivity software expects users to continuously manage the software itself.
+
+Users must create folders, organize information, maintain lists, update statuses, move tasks, maintain calendars, remember deadlines, and manually connect related information.
+
+The system becomes another responsibility.
+
+AMBIT should work in the opposite direction.
+
+The user should be able to think, capture, and act naturally. AMBIT should provide the structure required to make those thoughts useful.
+
+The system should progressively reduce organizational overhead instead of increasing it.
+
+The fundamental experience should be:
+
+1. Capture without friction.
+2. Organize with clarity.
+3. Understand relationships.
+4. Plan realistically.
+5. Execute consistently.
+6. Reflect meaningfully.
+7. Adapt intelligently.
+
+The user should not need to become an administrator of their own life just to use a productivity application.
+
+---
+
+# 2. THE PROBLEM AMBIT SOLVES
+
+Personal information is fragmented.
+
+An individual might use:
+- One application for tasks.
+- Another for notes.
+- Another for habits.
+- A calendar for scheduling.
+- Spreadsheets for tracking goals.
+- Messaging applications for reminders.
+- Documents for storing ideas.
+- Their memory to connect everything together.
+
+The problem is not simply that information is distributed across applications.
+
+The deeper problem is that these applications rarely understand how the information relates.
+
+Consider a person trying to improve their career.
+
+They might have:
+- An Area called Career.
+- A Project called Build Professional Portfolio.
+- Notes containing design references.
+- Tasks for developing case studies.
+- A recurring Habit for daily learning.
+- A deadline for internship applications.
+- Calendar commitments for interviews.
+
+These are not independent pieces of information.
+
+They are different representations of one larger responsibility.
+
+AMBIT should understand and represent these relationships.
+
+The product should give users a unified environment where their activities have context and their context informs their activities.
+
+## 2.1 The Three Fundamental Problems
+
+**Problem A: Cognitive fragmentation**
+
+People forget ideas, commitments, deadlines, and decisions because their information is scattered.
+
+**Problem B: Organizational overhead**
+
+People spend too much time maintaining productivity systems rather than using them to make progress.
+
+**Problem C: Lack of contextual intelligence**
+
+Conventional productivity tools often store information without understanding the relationships between tasks, goals, projects, habits, and historical activity.
+
+AMBIT aims to address all three.
+
+---
+
+# 3. THE PRODUCT'S CENTRAL ARCHITECTURE
+
+AMBIT is built around two connected layers.
+
+## 3.1 The Organization Layer
+
+This is the structured environment that stores and organizes the user's information.
+
+It consists of:
+
+- Tasks.
+- Notes.
+- Habits.
+- Areas.
+- Projects.
+- Subprojects.
+- Inbox Captures.
+- Calendar information.
+- Historical activity.
+
+This layer must remain predictable, reliable, structured, and usable without AI.
+
+It is the foundation of the product.
+
+## 3.2 The Intelligence Layer
+
+This is the future-facing intelligence system that understands and operates across the Organization Layer.
+
+It should progressively support:
+
+- Contextual understanding.
+- Natural-language interaction.
+- Intelligent capture.
+- Semantic retrieval.
+- Relationship discovery.
+- Planning assistance.
+- Project reasoning.
+- Behavioural analytics.
+- Proactive recommendations.
+- Personal memory.
+- What-if simulations.
+
+The Intelligence Layer must use actual information from the Organization Layer.
+
+It must not create an alternative, disconnected representation of the user's productivity system.
+
+**The Organization Layer stores the truth. The Intelligence Layer interprets that truth and helps the user act on it.**
+
+---
+
+# 4. THE CORE DATA MODEL
+
+The product is built around six central organizational entities.
+
+## 4.1 Tasks
+
+Tasks represent actionable commitments.
+
+A Task should describe something that needs to be done.
+
+Examples:
+- Finish portfolio homepage.
+- Submit university assignment.
+- Contact a potential client.
+- Prepare for an interview.
+- Complete Project documentation.
+
+A Task should support:
+
+- Title.
+- Description where supported.
+- Status.
+- Priority.
+- Due date.
+- Scheduled date.
+- Area assignment.
+- Project assignment.
+- Optional Subproject assignment.
+- Creation and update timestamps.
+- Completion history where supported.
+
+Task statuses:
+
+- To Do.
+- In Progress.
+- Completed.
+- Cancelled.
+
+Task priorities:
+
+- None.
+- Low.
+- Medium.
+- High.
+- Urgent.
+
+Due dates and scheduled dates must remain separate concepts.
+
+A due date indicates when something should be completed.
+
+A scheduled date indicates when the user intends to work on it.
+
+These must not be treated as interchangeable.
+
+Tasks should be accessible through global task management views and their assigned hierarchy workspaces.
+
+## 4.2 Notes
+
+Notes represent information that the user wants to preserve.
+
+They may contain:
+
+- Ideas.
+- References.
+- Meeting notes.
+- Research.
+- Personal reflections.
+- Project documentation.
+- Decisions.
+- General information.
+
+Notes should support rich Markdown-based content where implemented.
+
+They may be assigned to Areas, Projects, or Subprojects, or remain unassigned.
+
+Potential capabilities include:
+
+- Search.
+- Tags.
+- Pinning.
+- Archiving.
+- Editing.
+- Autosaving.
+- AI summarization.
+- Semantic retrieval.
+- Related-note discovery.
+
+A Note does not need to become a Task.
+
+However, the Intelligence Layer should eventually identify actionable commitments inside Notes and suggest creating Tasks from them.
+
+## 4.3 Habits
+
+Habits represent recurring behaviours and routines.
+
+They are fundamentally different from Tasks.
+
+A Task is generally completed once.
+
+A Habit is intended to be repeated according to a schedule.
+
+Examples:
+- Workout.
+- Read for 30 minutes.
+- Practice programming.
+- Study a subject.
+- Maintain a sleep routine.
+
+Habits should support:
+
+- Daily recurrence.
+- Weekly recurrence.
+- Multiple selected weekdays.
+- Completion tracking.
+- Historical logs.
+- Streak calculations.
+- Weekly consistency.
+- Schedule-aware progress.
+
+Habits may exist independently or belong to an Area.
+
+Habits must not belong to Projects or Subprojects.
+
+A Habit should not be represented as a recurring Task.
+
+Its recurrence and completion history must be managed through the Habit system.
+
+### Recurring Schedule Example
+
+A user wants to maintain a gym routine:
+
+| Day | Routine |
+|---|---|
+| Monday | Push |
+| Tuesday | Rest |
+| Wednesday | Pull |
+| Thursday | Rest |
+| Friday | Legs |
+| Saturday | Core |
+| Sunday | Rest |
+
+The system should understand that the user has different recurring activities on selected weekdays.
+
+The implementation must support selected weekdays rather than interpreting Weekly as only one completion per week.
+
+A user should be able to create multiple Habits with different recurrence schedules.
+
+The Habit system should calculate adherence according to the actual scheduled days.
+
+Missing a scheduled Habit should not create misleading streaks or incorrect weekly progress.
+
+## 4.4 Areas
+
+Areas represent ongoing responsibilities or domains of life.
+
+Unlike Projects, Areas do not necessarily have a completion date.
+
+Examples:
+
+- Career.
+- Personal.
+- Health.
+- Finance.
+- Learning.
+- Relationships.
+- Business.
+
+An Area is a long-term organizational space.
+
+It should contain:
+
+- Direct Tasks.
+- Direct Notes.
+- Direct Habits.
+- Projects.
+
+An Area workspace should provide an overview of its direct responsibilities and its associated Projects.
+
+Areas should not be treated as Projects with an indefinite deadline.
+
+An Area is an ongoing responsibility, not a finite outcome.
+
+## 4.5 Projects
+
+Projects represent specific outcomes that the user wants to achieve.
+
+Examples:
+
+- Launch a website.
+- Build a portfolio.
+- Develop a mobile application.
+- Complete a research project.
+- Organize an event.
+
+A Project belongs to exactly one Area.
+
+A Project can contain:
+
+- Direct Tasks.
+- Direct Notes.
+- Optional Subprojects.
+
+Subprojects are optional.
+
+Users must be able to manage a Project entirely through direct Tasks and Notes without creating Subprojects.
+
+Project progress should be calculated from its relevant Tasks.
+
+The intended calculation is:
+
+Completed non-cancelled Tasks / Total non-cancelled Tasks × 100.
+
+This includes direct Project Tasks and Tasks inside its Subprojects.
+
+Cancelled Tasks must not distort progress.
+
+If no eligible Tasks exist, the interface should communicate that there are no Tasks yet rather than displaying a misleading percentage.
+
+Projects should support independent status and archive behaviour.
+
+## 4.6 Subprojects
+
+Subprojects provide an optional additional organizational level inside a Project.
+
+They exist when a Project benefits from further decomposition.
+
+They contain:
+
+- Tasks.
+- Notes.
+
+The intended hierarchy is limited to one Subproject level.
+
+Subprojects should not contain additional Projects or nested Subprojects.
+
+Users must never be forced to create a Subproject just to assign a Task to a Project.
+
+---
+
+# 5. THE HIERARCHY: THE FOUNDATION OF CONTEXT
+
+The hierarchy is one of AMBIT's most important product decisions.
+
+Its structure is:
+
+Area → Project → Optional Subproject
+
+The hierarchy gives every Task and Note organizational context.
+
+A user's work should be understandable at multiple levels.
+
+For example:
+
+Area: Career
+
+- Direct Task: Update resume.
+- Direct Note: Internship interview preparation.
+
+Project: Build Design Portfolio
+
+- Direct Task: Design homepage.
+- Direct Note: Portfolio references.
+
+Subproject: Case Studies
+
+- Task: Complete MYBYK case study.
+- Task: Document S-PARK project.
+
+This hierarchy must remain optional where appropriate.
+
+Users can organize simple responsibilities directly inside an Area.
+
+More complex outcomes can use Projects.
+
+Projects that need further decomposition can use Subprojects.
+
+## 5.1 Unassigned Is a Valid State
+
+An entity does not need to be assigned immediately.
+
+Unassigned is a valid organizational state, not a separate hierarchy level.
+
+Unassigned Tasks and Notes should remain available through their global views and appropriate filters.
+
+Standalone Habits should remain accessible through the Habits view.
+
+The product should not force users to organize everything before they can use it.
+
+There should be no redundant dedicated Unassigned page.
+
+## 5.2 Global Views and Workspace Views
+
+The same entity must be accessible through multiple views without creating duplicate database records.
+
+For example:
+
+A Task assigned to Project A should appear in:
+- The global Tasks view.
+- Project A's workspace.
+- Relevant Area-level aggregate reporting.
+
+These are different views of the same Task.
+
+The hierarchy must not duplicate records or incorrectly display every descendant entity repeatedly.
+
+Area workspaces should show direct entities and Project cards.
+
+Project workspaces should show direct Tasks, direct Notes, and Subprojects.
+
+Subproject workspaces should show their own Tasks and Notes.
+
+---
+
+# 6. CAPTURE: THE ENTRY POINT OF AMBIT
+
+Capture is one of the most important product experiences.
+
+The user should not need to decide where something belongs before recording it.
+
+AMBIT follows the principle:
+
+**Capture first. Organize later.**
+
+Users should be able to create information through:
+
+- Dashboard Quick Capture.
+- Dedicated Inbox capture.
+- Direct creation from Tasks.
+- Direct creation from Notes.
+- Direct creation from Habits.
+- Direct creation inside Areas, Projects, and Subprojects.
+
+## 6.1 The Inbox
+
+The Inbox is a temporary intake system.
+
+A Capture represents an unprocessed thought or commitment.
+
+It is not intended to become a permanent replacement for Tasks, Notes, or Habits.
+
+The intended workflow:
+
+1. The user captures something.
+2. The item enters Inbox.
+3. The user identifies whether it should become a Task, Note, or Habit.
+4. The user assigns its organizational destination.
+5. AMBIT promotes it into exactly one first-class entity.
+6. The original Capture remains as historical information.
+
+A promoted Capture should retain its historical state and reference to the promoted entity.
+
+Promotion must be atomic and idempotent.
+
+If promotion fails, the original Capture must not be lost.
+
+Repeated requests must not generate duplicate entities.
+
+## 6.2 Deferred Organization
+
+Users must be allowed to postpone assignment.
+
+An item that has been processed into a Task, Note, or Habit but remains unassigned must not return to Inbox.
+
+Inbox represents unprocessed intake.
+
+Unassigned represents a valid state of an already-created entity.
+
+These concepts must remain distinct.
+
+## 6.3 Direct Creation
+
+Direct creation from a global view or hierarchy workspace should create a first-class entity immediately.
+
+For example:
+
+Creating a Task from the Tasks page should create a Task.
+
+Creating a Note inside a Project should create a Note assigned to that Project.
+
+Creating a Habit from the Habits page should create a Habit.
+
+These actions should not unnecessarily generate temporary Capture records.
+
+---
+
+# 7. THE USER EXPERIENCE
+
+AMBIT should feel like a coherent environment rather than a collection of administrative screens.
+
+Its interface should prioritize clarity, speed, visual consistency, and contextual navigation.
+
+The experience should support both quick daily interactions and deeper organization.
+
+## 7.1 Primary Navigation
+
+The primary application navigation is intended to include:
+
+- Dashboard.
+- Inbox.
+- Tasks.
+- Notes.
+- Habits.
+- Calendar.
+- Analytics.
+- Settings.
+
+Areas and Projects form the organizational hierarchy.
+
+The sidebar should provide navigation and convenient hierarchy management.
+
+It should support creating, expanding, collapsing, and managing Areas, Projects, and Subprojects.
+
+Sidebar actions must work consistently across desktop, tablet, and mobile interfaces.
+
+## 7.2 Dashboard
+
+The Dashboard is the user's operational overview.
+
+It should help users understand what requires attention.
+
+The intended Dashboard includes concepts such as:
+
+- Today's Tasks.
+- Overdue Tasks.
+- Upcoming Tasks.
+- In-progress work.
+- Habit progress.
+- Quick Capture.
+- Relevant Project information.
+- Useful summaries and insights.
+
+Today/Focus should aggregate relevant Tasks, including due-today, overdue, and in-progress Tasks, without duplicating entities or including completed and cancelled Tasks.
+
+Upcoming should cover the next seven days, excluding today.
+
+The Dashboard should not attempt to display every entity in the user's account.
+
+It should prioritize relevance.
+
+## 7.3 Tasks
+
+The Tasks experience should be a comprehensive global task management view.
+
+It should allow users to:
+
+- Create Tasks.
+- Edit Tasks.
+- Delete Tasks.
+- Change status.
+- Change priority.
+- Set due dates.
+- Set scheduled dates.
+- Assign Tasks.
+- Filter by Area.
+- Filter by assignment state.
+- Search Tasks.
+- View completed Tasks.
+
+## 7.4 Notes
+
+The Notes experience should act as the user's structured information environment.
+
+It should provide convenient creation, editing, organization, search, and retrieval.
+
+## 7.5 Habits
+
+The Habits experience should provide an overview of recurring commitments and their completion history.
+
+It must account for actual recurrence schedules.
+
+## 7.6 Calendar
+
+The Calendar should connect scheduled Tasks, due dates, and relevant recurring commitments.
+
+The intended calendar structure uses Monday-to-Sunday weeks.
+
+Due dates and scheduled dates must remain separate.
+
+The Calendar should support meaningful month and week views.
+
+## 7.7 Analytics
+
+Analytics is an important product module, not an optional collection of decorative charts.
+
+It should preserve the previously established AMBIT Analytics concept and its useful historical capabilities.
+
+Its role is to help users understand:
+
+- What they are completing.
+- What they are postponing.
+- How consistently they maintain Habits.
+- Which Projects are progressing.
+- Which Areas receive attention.
+- How their activity changes over time.
+
+The existing Analytics implementation and Git history must be inspected before redesigning or replacing anything.
+
+The future intelligence layer should expand Analytics rather than discard its existing identity.
+
+---
+
+# 8. THE INTELLIGENCE LAYER: AMBIT'S LONG-TERM EVOLUTION
+
+The long-term ambition is to evolve AMBIT into a context-aware personal intelligence system.
+
+AI must not be a disconnected chatbot.
+
+It should understand and operate across the user's existing organizational environment.
+
+The AI should be able to retrieve context, reason about relationships, identify patterns, and propose useful actions.
+
+The following capabilities describe the intended future direction. Their presence in the product must be verified independently.
+
+## 8.1 AMBIT Brain
+
+AMBIT Brain is the central context-aware AI assistant.
+
+It should eventually understand:
+
+- Tasks.
+- Notes.
+- Habits.
+- Areas.
+- Projects.
+- Subprojects.
+- Calendar.
+- Historical activity.
+- Previous decisions.
+- Unfinished commitments.
+
+Users should be able to ask questions in natural language.
+
+Examples:
+
+"I have too much going on this week."
+
+"What should I focus on today?"
+
+"What is left in my Portfolio Project?"
+
+"Summarize my Notes about machine learning."
+
+"Which Projects have been inactive recently?"
+
+The assistant should retrieve relevant information from the user's actual workspace.
+
+It should distinguish facts from interpretations and recommendations.
+
+## 8.2 Intelligent Capture
+
+AI should eventually understand unstructured user input.
+
+Input methods could include:
+
+- Text.
+- Voice.
+- Transcribed speech.
+- Pasted information.
+- Shared content.
+- Imported documents.
+
+For example:
+
+"I need to finish my portfolio, go to the gym three times a week, and remember the feedback from today's meeting."
+
+AMBIT should identify possible:
+- Tasks.
+- Habits.
+- Notes.
+
+It should propose destinations and ask for clarification where required.
+
+The user remains in control of important organizational decisions.
+
+## 8.3 Contextual Intelligence
+
+AMBIT should understand relationships between entities even when the user has not explicitly connected them.
+
+Examples:
+
+- A Note relates to an existing Project.
+- A Task appears to be part of a larger objective.
+- A Habit supports a long-term Area.
+- A new Capture resembles an existing commitment.
+- A Project has been inactive.
+- Several Notes contain information about the same subject.
+
+The system should surface useful relationships without creating duplicate records or making unsupported assumptions.
+
+## 8.4 Personal Memory
+
+AMBIT should eventually provide contextual and semantic retrieval across the user's information.
+
+A user should be able to ask:
+
+"What was that business idea I had involving clothing?"
+
+"Where did I write down my interview preparation notes?"
+
+"What decisions did I make about this Project?"
+
+The system should retrieve information based on meaning, not only exact titles or keywords.
+
+Potential capabilities:
+
+- Semantic search.
+- Timeline-based recall.
+- Decision history.
+- Related Note discovery.
+- Topic clustering.
+- Forgotten commitment retrieval.
+
+Stored facts and generated interpretations must remain distinguishable.
+
+## 8.5 Personal Planner
+
+AMBIT should eventually help users create realistic plans.
+
+Potential capabilities:
+
+- Weekly planning.
+- Task prioritization.
+- Time-block suggestions.
+- Deadline awareness.
+- Habit-aware scheduling.
+- Overload detection.
+- Schedule reconciliation.
+
+### Plan Reconciliation
+
+If a user misses several Tasks, AMBIT should be able to propose a revised plan.
+
+It should account for existing commitments and remaining time.
+
+The system should help users recover from disrupted schedules rather than simply accumulating overdue work.
+
+Proposed changes should require user confirmation.
+
+## 8.6 Adaptive Habit Intelligence
+
+AI should eventually understand recurring routines and completion patterns.
+
+It could identify:
+
+- Repeatedly missed scheduled days.
+- Changes in consistency.
+- Unrealistic recurrence schedules.
+- Habit patterns over time.
+- Relationships between Habits and Areas.
+
+For example:
+
+"Your gym Habit has been completed less frequently during the last two weeks compared with the previous month."
+
+The system should present the underlying evidence.
+
+It must not invent reasons for behavioural changes.
+
+## 8.7 Project Intelligence
+
+Every Project could eventually have an optional contextual AI assistant.
+
+It should understand:
+
+- Project objectives.
+- Associated Notes.
+- Tasks.
+- Subprojects.
+- Progress.
+- Deadlines.
+- Outstanding work.
+- Previous decisions.
+
+Users could ask:
+
+"What's left before this Project is complete?"
+
+"Which Tasks are blocking progress?"
+
+"Summarize all my research for this Project."
+
+"Break this outcome into actionable Tasks."
+
+"Generate a progress report."
+
+The assistant should use the actual Project context rather than beginning every conversation from scratch.
+
+## 8.8 Analytics 2.0
+
+Analytics should eventually evolve from descriptive reporting into contextual intelligence.
+
+Potential additions:
+
+- Task completion patterns.
+- Project inactivity detection.
+- Habit consistency trends.
+- Area attention distribution.
+- Overdue patterns.
+- Workload changes.
+- AI-generated behavioural observations.
+
+For example:
+
+"Your Career Area received significantly more activity this month, while your Learning Area received less attention."
+
+All insights must be supported by actual measurable data.
+
+## 8.9 Intelligent Inbox
+
+The Inbox could eventually identify:
+
+- Duplicate commitments.
+- Tasks hidden inside Notes.
+- Potential Projects.
+- Recurring Habits.
+- Existing organizational destinations.
+- Similar previous Captures.
+
+Its purpose is to reduce the effort of organizing information.
+
+## 8.10 Proactive AMBIT Agent
+
+AMBIT should eventually move beyond responding only when users ask questions.
+
+It could identify meaningful situations and notify users.
+
+Examples:
+
+- A Project is approaching its deadline.
+- Several prerequisite Tasks remain incomplete.
+- A recurring Habit has become inconsistent.
+- A Task has been postponed repeatedly.
+- A new Capture appears related to an existing Project.
+
+Proactive behaviour must be relevant, controllable, transparent, and respectful of user attention.
+
+## 8.11 What-if Planning
+
+Users could explore hypothetical changes before committing them.
+
+Examples:
+
+"What if I start another Project this month?"
+
+"What if I move these Tasks to next week?"
+
+"What happens if I increase my gym routine to five days?"
+
+AMBIT could simulate the effect on commitments, deadlines, and available time.
+
+Simulations must not modify real user data unless explicitly approved.
+
+## 8.12 Life Timeline
+
+A chronological view of significant activities, decisions, milestones, Projects, and completed work.
+
+The goal is to help users understand their own progress over longer periods.
+
+## 8.13 Decision Journal
+
+AMBIT could preserve decisions, their context, intended outcomes, and later reflections.
+
+This would allow users to revisit why they made certain decisions and what happened afterward.
+
+## 8.14 Spatial Workspace
+
+An alternative visual representation of interconnected information.
+
+Users could explore Areas, Projects, Notes, and Tasks through a spatial or graph-based interface.
+
+This should complement the primary structured interface rather than replace it.
+
+## 8.15 Personal Digital Twin
+
+An experimental long-term direction.
+
+AMBIT could develop an evolving model of the user's commitments, routines, goals, and historical behaviour.
+
+It could help simulate alternative plans and evaluate their likely impact.
+
+This is a research direction, not a near-term implementation commitment.
+
+---
+
+# 9. THE AMBIT INTELLIGENCE LOOP
+
+The long-term product should operate around a continuous cycle.
+
+CAPTURE → UNDERSTAND → ORGANIZE → EXECUTE → LEARN → ADAPT
+
+Each stage should reinforce the others.
+
+- Capture provides information.
+- Understanding identifies meaning and intent.
+- Organization provides structure.
+- Execution turns intentions into action.
+- Learning identifies patterns and outcomes.
+- Adaptation improves future recommendations.
+
+The system should become more useful as users build more history and context.
+
+This does not mean AMBIT should make users dependent on AI.
+
+The structured productivity system must always remain functional independently.
+
+---
+
+# 10. PRODUCT DIFFERENTIATION
+
+AMBIT should not attempt to differentiate itself simply by adding an AI chatbot, automatic summaries, or AI-generated Tasks.
+
+These are individual capabilities, not a complete product identity.
+
+Its intended differentiation is the coherence of its systems.
+
+The product connects:
+
+1. Capture.
+2. Personal knowledge.
+3. Actionable commitments.
+4. Recurring routines.
+5. Long-term responsibilities.
+6. Projects and outcomes.
+7. Scheduling.
+8. Historical performance.
+9. Contextual intelligence.
+
+The value comes from how these capabilities understand and reinforce one another.
+
+AMBIT should be designed around the idea that a person's life is interconnected.
+
+Their Projects affect their schedules.
+
+Their Habits affect their routines.
+
+Their Notes preserve knowledge.
+
+Their Tasks represent commitments.
+
+Their Areas represent long-term responsibilities.
+
+Their historical activity provides context for future decisions.
+
+AMBIT should understand this entire environment.
+
+Do not claim that no competitor has individual capabilities described here. The ambition is to create an unusually coherent and deeply integrated experience.
+
+---
+
+# 11. DESIGN PRINCIPLES
+
+All product and interface decisions should follow these principles.
+
+## 11.1 Clarity Over Complexity
+
+Every screen should communicate its purpose immediately.
+
+Do not introduce features simply because they are technically possible.
+
+## 11.2 Capture Without Friction
+
+The user should be able to record information quickly without being forced into premature organization.
+
+## 11.3 Structure Without Rigidity
+
+The hierarchy should provide useful organization without forcing unnecessary Projects or Subprojects.
+
+## 11.4 Context Over Isolation
+
+Entities should be accessible globally and through their relevant workspaces.
+
+## 11.5 Intelligence Without Intrusion
+
+AI should provide useful assistance without taking control away from the user.
+
+## 11.6 Evidence Over Assumptions
+
+Analytics and AI insights must be grounded in actual data.
+
+## 11.7 Consistency Across the System
+
+Creation, editing, assignment, deletion, and navigation should behave consistently.
+
+## 11.8 Progressive Complexity
+
+Basic workflows should remain simple.
+
+Advanced capabilities should become available when users need them.
+
+## 11.9 Reliability Before Intelligence
+
+A sophisticated AI layer cannot compensate for unreliable task creation, broken assignments, incorrect dates, or lost user information.
+
+## 11.10 Useful Without AI
+
+AMBIT's core functionality must work when AI services are unavailable, disabled, or disconnected.
+
+---
+
+# 12. TECHNICAL AND ARCHITECTURAL PRINCIPLES
+
+The product must be developed as one coherent system.
+
+Its implementation should preserve a clear distinction between frontend presentation, backend business logic, persistence, and AI orchestration.
+
+The currently established stack includes:
+
+- React and Vite frontend.
+- Tailwind CSS.
+- Next.js App Router backend.
+- Prisma ORM.
+- PostgreSQL through Neon.
+- Auth.js authentication.
+- Gemini integration for AI functionality.
+
+These are the known architectural foundations and must be verified against the current repository before being treated as the complete current stack.
+
+## 12.1 Single Source of Truth
+
+The database is the authoritative source for persistent product data.
+
+Frontend state, cached queries, analytics, and AI context must reflect the same underlying entities.
+
+Do not introduce duplicate sources of truth.
+
+## 12.2 Entity Integrity
+
+Preserve ownership, foreign keys, relationships, and hierarchy constraints.
+
+All user data must remain isolated by authenticated user ownership.
+
+## 12.3 Transactional Operations
+
+Operations that promote Captures, reorganize entities, or modify multiple related records must use appropriate transactional and idempotent behaviour.
+
+## 12.4 Server-Side AI
+
+AI API keys must never be exposed in frontend code.
+
+AI operations should execute through secure backend integrations.
+
+## 12.5 AI Grounding
+
+AI should retrieve relevant user information through controlled backend services.
+
+It should not invent Tasks, Notes, Habits, deadlines, relationships, or historical activity.
+
+## 12.6 Graceful Degradation
+
+If an AI provider is unavailable, ordinary application functionality must continue working.
+
+AI is an enhancement, not a dependency for CRUD operations.
+
+## 12.7 Data Preservation
+
+Never sacrifice existing user data for implementation convenience.
+
+Schema changes must be deliberate, migration-safe, and reviewed.
+
+---
+
+# 13. MULTI-AGENT ENGINEERING PHILOSOPHY
+
+AMBIT is intended to be developed with the assistance of multiple advanced AI coding systems.
+
+The development environment may include:
+
+- Claude.
+- OpenAI Codex.
+- DeepSeek.
+- Antigravity or other development orchestration environments.
+- Human developers and reviewers.
+
+These agents must operate as contributors to one shared product, not as independent systems inventing separate versions of it.
+
+## 13.1 Shared Product Understanding
+
+Every agent must use this document as the foundational product reference.
+
+Before implementing a feature, an agent must understand:
+
+- The product's purpose.
+- The relevant entities.
+- The established hierarchy.
+- The intended workflow.
+- Existing implementation.
+- Relevant architectural constraints.
+- Current implementation status.
+
+## 13.2 Repository Inspection Before Implementation
+
+Agents must inspect existing source code before proposing or creating new functionality.
+
+They must identify existing components, hooks, APIs, database models, and utilities.
+
+Do not create duplicate systems because an existing implementation was overlooked.
+
+## 13.3 Explicit Ownership
+
+For parallel development, work should be divided into bounded responsibilities.
+
+Examples:
+
+- Frontend components and interaction flows.
+- Backend APIs and business logic.
+- Database and data integrity.
+- AI orchestration and contextual retrieval.
+- Analytics and aggregation.
+- Integration and testing.
+
+Shared files and interfaces must have clear ownership.
+
+Multiple agents must not independently rewrite the same critical files without coordination.
+
+## 13.4 Contract-First Development
+
+Before parallel implementation, establish:
+
+- Entity contracts.
+- API request and response formats.
+- Shared TypeScript types.
+- Database relationships.
+- Component interfaces.
+- Error-handling conventions.
+
+The frontend and backend must agree on these contracts.
+
+## 13.5 Integration Is Part of Development
+
+A feature is not complete merely because one agent reports successful implementation.
+
+It must be integrated with the rest of AMBIT.
+
+Verification should include:
+- TypeScript checks.
+- Production builds.
+- API tests.
+- Database integrity checks.
+- Real user workflow tests.
+- Responsive interface tests.
+- Regression tests.
+
+## 13.6 No Autonomous Destructive Operations
+
+Agents must not independently:
+
+- Delete production records.
+- Reset production databases.
+- Modify production credentials.
+- Run destructive database commands.
+- Apply unapproved migrations.
+- Deploy production releases.
+- Push changes to protected branches.
+
+These actions require explicit authorization.
+
+## 13.7 Evidence-Based Completion
+
+Every agent must distinguish:
+
+- Implemented and verified.
+- Implemented but not verified.
+- Partially implemented.
+- Planned.
+- Blocked.
+- Needs investigation.
+
+Do not report a feature as complete merely because code was generated.
+
+---
+
+# 14. PRODUCT ROADMAP AND EVOLUTION
+
+The roadmap should be developed in dependency order.
+
+The following priorities represent the intended direction, not fixed release dates.
+
+## Foundation: Product Reliability
+
+- Complete capture workflows.
+- Reliable promotion.
+- Correct hierarchy assignments.
+- Direct entity creation.
+- Global and workspace consistency.
+- Task and Note management.
+- Reliable Habit recurrence.
+- Calendar correctness.
+- Preserve previous Analytics functionality.
+- Responsive and accessible interactions.
+- Consistent error handling.
+
+## Intelligence Foundation
+
+- Context-aware AMBIT Brain.
+- Intelligent Capture.
+- Semantic retrieval.
+- Contextual relationships.
+- Project-specific AI context.
+- Grounded AI responses.
+
+## Planning Intelligence
+
+- Weekly planning.
+- Task prioritization.
+- Schedule suggestions.
+- Plan Reconciliation.
+- Habit-aware scheduling.
+- Workload analysis.
+
+## Behavioural Intelligence
+
+- Analytics 2.0.
+- Habit pattern analysis.
+- Project inactivity detection.
+- Area attention distribution.
+- Historical comparisons.
+- AI-generated evidence-backed insights.
+
+## Proactive Intelligence
+
+- Proactive AMBIT Agent.
+- Decision Journal.
+- Life Timeline.
+- What-if Planning.
+- Personal Digital Twin research.
+- Spatial Workspace.
+
+The roadmap must remain adaptable as implementation experience, user feedback, and technical feasibility evolve.
+
+---
+
+# 15. WHAT AMBIT MUST NEVER BECOME
+
+The following are explicit product anti-goals.
+
+AMBIT must not become:
+
+- A generic to-do list with an AI chatbot.
+- A complex project management platform that overwhelms individual users.
+- A note-taking application with unrelated task features.
+- A rigid folder system that forces users to organize everything.
+- An analytics dashboard filled with meaningless numbers.
+- An AI wrapper that generates content without understanding context.
+- A system that silently changes user data.
+- A productivity application that punishes users for missing commitments.
+- A product that requires AI to perform basic operations.
+- A disconnected collection of modules that do not share information.
+
+Every major feature must contribute to the central product philosophy.
+
+If a proposed feature increases complexity without improving capture, organization, understanding, execution, reflection, or adaptation, its value must be questioned.
+
+---
+
+# 16. THE ULTIMATE PRODUCT EXPERIENCE
+
+Imagine a user opening AMBIT several years after adopting it.
+
+The system understands their ongoing responsibilities, active Projects, recurring routines, stored knowledge, and historical commitments.
+
+They can capture an idea in seconds.
+
+AMBIT helps them determine what it represents.
+
+They can organize it into the right context.
+
+Their Tasks, Notes, Habits, and Projects remain connected.
+
+Their Calendar reflects their commitments.
+
+Their Analytics help them understand their progress.
+
+Their AI assistant can retrieve relevant information and reason across their workspace.
+
+When they become overloaded, AMBIT helps them reorganize.
+
+When they lose track of an idea, AMBIT helps them recover it.
+
+When a Project becomes inactive, AMBIT can bring it to their attention.
+
+When they want to understand how far they have progressed, AMBIT can show them the evidence.
+
+The product becomes more useful as its context grows.
+
+It does not need to make decisions on behalf of the user.
+
+It needs to make better decisions possible.
+
+**The ultimate ambition is to build a system that helps people think more clearly, manage their responsibilities more effectively, and make consistent progress toward the life they want to create.**
+
+That is AMBIT.
+
+---
+
+# 17. FINAL PRODUCT CONSTITUTION
+
+Every future design decision, implementation, AI integration, and architectural change must be evaluated against the following principles:
+
+1. AMBIT is a personal operating system, not merely a task manager.
+2. Capture must be effortless.
+3. Tasks, Notes, and Habits are distinct first-class entities.
+4. The hierarchy provides context without imposing unnecessary structure.
+5. Areas represent ongoing responsibilities.
+6. Projects represent specific outcomes.
+7. Subprojects are optional.
+8. Unassigned is a valid organizational state.
+9. The same entity must not be duplicated across different views.
+10. Habit recurrence must support actual schedules, including selected weekdays.
+11. Analytics must preserve historical product identity and use real data.
+12. AI must understand the user's actual workspace.
+13. AI must provide contextual assistance, not disconnected generated content.
+14. User control and data integrity are non-negotiable.
+15. Core functionality must work without AI.
+16. Every implementation must be integrated and tested.
+17. Product complexity must be justified by meaningful user value.
+18. Future agents must preserve established decisions unless a deliberate change is approved.
+
+**AMBIT's guiding principle:**
+
+*Capture everything. Organize what matters. Understand the connections. Act with intention. Learn from your progress. Adapt continuously.*
+
+This is the product we are building.
+
 **Document Version:** 1.0.0  
 **Target Repository:** `AMBIT-UNI` (Unified Workspace)  
 **Verified Against Commit:** `f505138` (and verified baseline `3b8c7b6`)  
