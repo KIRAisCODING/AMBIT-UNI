@@ -193,11 +193,11 @@ async function runSmokeTests() {
   // ---------------------------------------------------------------------------
   console.log('\n--- Section 3: Database Connectivity & Isolated Verification ---');
 
-  const envPath = path.resolve(__dirname, '../backend/.env');
-  const dotenv = require(path.join(__dirname, '../backend/node_modules/dotenv'));
+  const envPath = path.resolve(__dirname, '../apps/api/.env');
+  const dotenv = require('dotenv');
   dotenv.config({ path: envPath });
 
-  const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+  const { PrismaClient } = require('@prisma/client');
   const prisma = new PrismaClient({
     datasources: { db: { url: process.env.DATABASE_URL } },
   });

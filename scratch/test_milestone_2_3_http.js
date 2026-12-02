@@ -10,7 +10,7 @@ const fs = require('fs');
 process.env.NODE_ENV = 'test';
 
 // Load backend .env and direct connection to ambit_test_db
-const envPath = path.join(__dirname, '../backend/.env');
+const envPath = path.join(__dirname, '../apps/api/.env');
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
@@ -27,8 +27,8 @@ const directTestUrl = process.env.DIRECT_URL.replace('/neondb?', '/ambit_test_db
 process.env.DATABASE_URL = directTestUrl;
 process.env.DIRECT_URL = directTestUrl;
 
-const backendDir = path.resolve(__dirname, '../backend');
-const jiti = require(path.join(backendDir, 'node_modules/jiti'))(__filename, {
+const backendDir = path.resolve(__dirname, '../apps/api');
+const jiti = require('jiti')(__filename, {
   esmResolve: true,
   interopDefault: true,
   alias: {
@@ -42,7 +42,7 @@ const jiti = require(path.join(backendDir, 'node_modules/jiti'))(__filename, {
   },
 });
 
-const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient({ datasources: { db: { url: directTestUrl } } });
 
 const { __setTestSession, LIMIT_CONFIGS } = jiti(path.join(backendDir, 'lib/rateLimit.ts'));

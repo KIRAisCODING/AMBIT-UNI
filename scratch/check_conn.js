@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const envContent = fs.readFileSync(path.join(__dirname, '../backend/.env'), 'utf8');
+const envContent = fs.readFileSync(path.join(__dirname, '../apps/api/.env'), 'utf8');
 for (const line of envContent.split('\n')) {
   const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
   if (match) {
@@ -14,7 +14,7 @@ for (const line of envContent.split('\n')) {
 const testUrl = process.env.DIRECT_URL.replace('/neondb?', '/ambit_test_db?');
 console.log('Testing connection to:', testUrl.replace(/:[^:@]+@/, ':***@'));
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient({ datasources: { db: { url: testUrl } } });
 
 async function main() {

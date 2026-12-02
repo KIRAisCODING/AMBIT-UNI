@@ -1,6 +1,6 @@
 const path = require('path');
-const dotenv = require(path.join(__dirname, '../backend/node_modules/dotenv'));
-dotenv.config({ path: path.join(__dirname, '../backend/.env') });
+const dotenv = require('dotenv');
+dotenv.config({ path: path.join(__dirname, '../apps/api/.env') });
 
 let directTestUrl = process.env.DIRECT_URL;
 if (directTestUrl.includes('/neondb?')) {
@@ -9,7 +9,7 @@ if (directTestUrl.includes('/neondb?')) {
   directTestUrl = directTestUrl.replace('/neondb', '/ambit_test_db');
 }
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient({ datasources: { db: { url: directTestUrl } } });
 
 async function main() {

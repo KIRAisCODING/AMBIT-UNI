@@ -8,7 +8,7 @@ const PORT = 3892;
 const DEBUG_PORT = 9222;
 
 // 1. Static & Mock Server
-const staticDir = path.resolve(__dirname, '../backend/public');
+const staticDir = path.resolve(__dirname, '../apps/web/public');
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -112,7 +112,7 @@ async function inspectViewport(width, height) {
           throw new Error('No page WebSocket URL found');
         }
 
-        const WebSocket = require(path.join(__dirname, '../backend/node_modules/ws'));
+        const WebSocket = require('ws');
         const ws = new WebSocket(page.webSocketDebuggerUrl);
 
         ws.on('open', () => {

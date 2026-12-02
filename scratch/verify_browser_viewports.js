@@ -12,7 +12,7 @@ if (!fs.existsSync(SCREENSHOT_DIR)) {
 }
 
 // 1. Create a mock authenticated API & static server serving the production SPA bundle
-const staticDir = path.resolve(__dirname, '../backend/public');
+const staticDir = path.resolve(__dirname, '../apps/web/public');
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);

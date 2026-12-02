@@ -2,7 +2,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Read env for backend DB connection
-const envContent = fs.readFileSync(path.join(__dirname, '../backend/.env'), 'utf8');
+const envContent = fs.readFileSync(path.join(__dirname, '../apps/api/.env'), 'utf8');
 for (const line of envContent.split('\n')) {
   const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
   if (match) {
@@ -12,7 +12,7 @@ for (const line of envContent.split('\n')) {
   }
 }
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function runTests() {

@@ -1,9 +1,9 @@
 const path = require('path');
 const fs = require('fs');
-const dotenv = require(path.join(__dirname, '../backend/node_modules/dotenv'));
-dotenv.config({ path: path.join(__dirname, '../backend/.env') });
+const dotenv = require('dotenv');
+dotenv.config({ path: path.join(__dirname, '../apps/api/.env') });
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 
 let rehearsalUrl = process.env.DIRECT_URL;
 if (rehearsalUrl.includes('/neondb?')) {

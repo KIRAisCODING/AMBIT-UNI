@@ -10,7 +10,7 @@ const fs = require('fs');
 process.env.NODE_ENV = 'test';
 
 // 1. Load backend .env and target isolated test database ambit_test_db
-const envPath = path.join(__dirname, '../backend/.env');
+const envPath = path.join(__dirname, '../apps/api/.env');
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
@@ -33,8 +33,8 @@ if (!process.env.DATABASE_URL.includes('ambit_test_db')) {
   process.exit(1);
 }
 
-const backendDir = path.resolve(__dirname, '../backend');
-const jiti = require(path.join(backendDir, 'node_modules/jiti'))(__filename, {
+const backendDir = path.resolve(__dirname, '../apps/api');
+const jiti = require('jiti')(__filename, {
   esmResolve: true,
   interopDefault: true,
   alias: {
@@ -49,9 +49,7 @@ const jiti = require(path.join(backendDir, 'node_modules/jiti'))(__filename, {
   },
 });
 
-const { PrismaClient, TaskStatus, Priority, HabitFrequency, ProjectStatus, CaptureStatus } = require(
-  path.join(backendDir, 'node_modules/@prisma/client')
-);
+const { PrismaClient, TaskStatus, Priority, HabitFrequency, ProjectStatus, CaptureStatus } = require('@prisma/client');
 const prisma = new PrismaClient({ datasources: { db: { url: directTestUrl } } });
 
 const { __setTestSession, LIMIT_CONFIGS } = jiti(path.join(backendDir, 'lib/rateLimit.ts'));

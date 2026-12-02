@@ -5,5 +5,3 @@ dist/
 .env.local
 .DS_Store
 *.log
-backend/public/assets/
-backend/public/index.html
