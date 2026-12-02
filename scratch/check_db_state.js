@@ -1,7 +1,7 @@
 const path = require('path');
-const dotenv = require(path.resolve(__dirname, '../backend/node_modules/dotenv'));
-dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });
-const { PrismaClient } = require(path.resolve(__dirname, '../backend/node_modules/@prisma/client'));
+const dotenv = require('dotenv');
+dotenv.config({ path: path.resolve(__dirname, '../apps/api/.env') });
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function check() {

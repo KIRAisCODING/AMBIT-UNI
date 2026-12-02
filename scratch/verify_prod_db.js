@@ -1,7 +1,7 @@
 const path = require('path');
-const dotenv = require(path.join(__dirname, '../backend/node_modules/dotenv'));
-dotenv.config({ path: path.join(__dirname, '../backend/.env') });
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const dotenv = require('dotenv');
+dotenv.config({ path: path.join(__dirname, '../apps/api/.env') });
+const { PrismaClient } = require('@prisma/client');
 const prodPrisma = new PrismaClient({ datasources: { db: { url: process.env.DIRECT_URL } } });
 
 async function verifyProd() {

@@ -6,8 +6,8 @@
 const path = require('path');
 const fs = require('fs');
 
-// Load environment from backend/.env
-const envPath = path.join(__dirname, '../backend/.env');
+// Load environment from apps/api/.env
+const envPath = path.join(__dirname, '../apps/api/.env');
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
@@ -20,7 +20,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 // Load dateUtils logic

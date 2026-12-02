@@ -6,7 +6,7 @@ const { spawn } = require('child_process');
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 3899;
 const DEBUG_PORT = 9229;
-const staticDir = path.resolve(__dirname, '../backend/public');
+const staticDir = path.resolve(__dirname, '../apps/web/public');
 
 // Track all network requests received by mock backend
 const networkRequests = [];
@@ -238,7 +238,7 @@ async function runDiagnosis() {
     const page = listData.find(t => t.type === 'page');
     if (!page || !page.webSocketDebuggerUrl) throw new Error('No page WebSocket URL');
 
-    const WebSocket = require(path.join(__dirname, '../backend/node_modules/ws'));
+    const WebSocket = require('ws');
     const ws = new WebSocket(page.webSocketDebuggerUrl);
 
     await new Promise((resolve, reject) => {

@@ -1,20 +1,32 @@
 {
   "name": "ambit-unified",
   "version": "1.0.0",
-  "description": "Unified Ambit workspace with React + Vite frontend and Next.js backend",
+  "description": "AMBIT Next.js web and API workspaces",
   "private": true,
   "scripts": {
-    "postinstall": "npm install --prefix frontend && npm install --prefix backend",
-    "dev": "concurrently \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
-    "build:frontend": "npm run build --prefix frontend && node -e \"const fs=require('fs'); fs.cpSync('frontend/dist', 'backend/public', {recursive:true}); ['backend/public/server.cjs', 'backend/public/server.cjs.map'].forEach(f => { if(fs.existsSync(f)) fs.unlinkSync(f); });\"",
-    "build:backend": "npx --prefix backend prisma generate --schema=backend/prisma/schema.prisma && npm run build --prefix backend",
-    "build": "npm run build:frontend && npm run build:backend && node -e \"const fs=require('fs'); if(fs.existsSync('backend/.next')) fs.cpSync('backend/.next', '.next', {recursive:true});\"",
-    "start": "concurrently \"npm run start --prefix frontend\" \"npm run start --prefix backend\""
-  },
-  "devDependencies": {
-    "concurrently": "^8.2.2"
+    "dev": "node scripts/run-apps.mjs dev",
+    "build": "npm run build --workspaces",
+    "start": "node scripts/run-apps.mjs start",
+    "db:migrate": "npm run db:migrate --workspace @ambit/api"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "allowScripts": {
+    "@google/genai": true,
+    "@prisma/client": true,
+    "@prisma/engines": true,
+    "prisma": true,
+    "protobufjs": true,
+    "sharp": true,
+    "unrs-resolver": true
+  },
+  "devDependencies": {
+    "jiti": "^2.7.0",
+    "pg": "^8.23.1",
+    "ws": "^8.22.0"
   }
 }

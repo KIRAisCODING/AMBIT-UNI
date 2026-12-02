@@ -5,7 +5,7 @@
 const path = require('path');
 const fs = require('fs');
 
-const envPath = path.join(__dirname, '../backend/.env');
+const envPath = path.join(__dirname, '../apps/api/.env');
 const env = {};
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
@@ -20,8 +20,8 @@ if (fs.existsSync(envPath)) {
 }
 
 const testDirectUrl = env.DIRECT_URL.replace('/neondb?', '/ambit_test_db?');
-const backendDir = path.resolve(__dirname, '../backend');
-const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/client'));
+const backendDir = path.resolve(__dirname, '../apps/api');
+const { PrismaClient } = require('@prisma/client');
 const testPrisma = new PrismaClient({ datasources: { db: { url: testDirectUrl } } });
 
 async function checkTestDb() {

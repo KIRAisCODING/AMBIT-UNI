@@ -8,7 +8,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Load backend .env
-const envPath = path.join(__dirname, '../backend/.env');
+const envPath = path.join(__dirname, '../apps/api/.env');
 const env = {};
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
@@ -25,8 +25,8 @@ if (fs.existsSync(envPath)) {
 const prodDirectUrl = env.DIRECT_URL;
 const testDirectUrl = env.DIRECT_URL.replace('/neondb?', '/ambit_test_db?');
 
-const backendDir = path.resolve(__dirname, '../backend');
-const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/client'));
+const backendDir = path.resolve(__dirname, '../apps/api');
+const { PrismaClient } = require('@prisma/client');
 
 function maskUrl(url) {
   if (!url) return 'undefined';

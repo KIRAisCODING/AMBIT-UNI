@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 
-const env = fs.readFileSync(path.join(__dirname, '../backend/.env'), 'utf8');
+const env = fs.readFileSync(path.join(__dirname, '../apps/api/.env'), 'utf8');
 for (const line of env.split('\n')) {
   const m = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
   if (m) {

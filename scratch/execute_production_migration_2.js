@@ -1,10 +1,10 @@
 const { execSync } = require('child_process');
 const path = require('path');
-const dotenv = require(path.join(__dirname, '../backend/node_modules/dotenv'));
-dotenv.config({ path: path.join(__dirname, '../backend/.env') });
+const dotenv = require('dotenv');
+dotenv.config({ path: path.join(__dirname, '../apps/api/.env') });
 
-const { PrismaClient } = require(path.join(__dirname, '../backend/node_modules/@prisma/client'));
-const backendDir = path.resolve(__dirname, '../backend');
+const { PrismaClient } = require('@prisma/client');
+const backendDir = path.resolve(__dirname, '../apps/api');
 
 const prodUrl = process.env.DIRECT_URL;
 

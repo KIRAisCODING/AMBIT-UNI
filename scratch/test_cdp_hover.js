@@ -6,7 +6,7 @@ const { spawn } = require('child_process');
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 3897;
 const DEBUG_PORT = 9227;
-const staticDir = path.resolve(__dirname, '../backend/public');
+const staticDir = path.resolve(__dirname, '../apps/web/public');
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -65,7 +65,7 @@ async function run() {
   const listData = await listRes.json();
   const page = listData.find(t => t.type === 'page');
 
-  const WebSocket = require(path.join(__dirname, '../backend/node_modules/ws'));
+  const WebSocket = require('ws');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
 
   await new Promise(r => ws.on('open', r));

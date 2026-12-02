@@ -6,7 +6,7 @@
 const path = require('path');
 const fs = require('fs');
 
-const envPath = path.join(__dirname, '../backend/.env');
+const envPath = path.join(__dirname, '../apps/api/.env');
 const env = {};
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
@@ -26,8 +26,8 @@ if (!prodDirectUrl || !prodDirectUrl.includes('neondb')) {
   process.exit(1);
 }
 
-const backendDir = path.resolve(__dirname, '../backend');
-const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/client'));
+const backendDir = path.resolve(__dirname, '../apps/api');
+const { PrismaClient } = require('@prisma/client');
 const prodPrisma = new PrismaClient({ datasources: { db: { url: prodDirectUrl } } });
 
 async function verifyProd() {
