@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { CaptureStatus } from "@prisma/client";
+import { CaptureStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   normalizeCaptureIntent,
@@ -28,8 +28,10 @@ export async function GET(
     }
 
     return NextResponse.json(serializeCapture(capture));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -52,7 +54,7 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => ({}));
-    const updateData: any = {};
+    const updateData: Prisma.CaptureUncheckedUpdateInput = {};
 
     if (body.content !== undefined || body.rawContent !== undefined) {
       const content = String(body.content || body.rawContent || "").trim();
@@ -91,8 +93,10 @@ export async function PATCH(
     });
 
     return NextResponse.json(serializeCapture(updated));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -148,7 +152,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

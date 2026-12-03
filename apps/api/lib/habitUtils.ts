@@ -199,7 +199,7 @@ export function calculateWeeklyStreak(
 
   // 2. Longest Weekly Streak
   const successfulMondays = Array.from(weekCountMap.entries())
-    .filter(([_, count]) => count >= safeTarget)
+    .filter(([, count]) => count >= safeTarget)
     .map(([monday]) => monday)
     .sort();
 

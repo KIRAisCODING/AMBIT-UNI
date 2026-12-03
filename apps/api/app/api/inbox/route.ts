@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { CaptureStatus } from "@prisma/client";
+import { CaptureStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { normalizeCaptureIntent, serializeCapture } from "./captureIntent";
 
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const statusParam = searchParams.get("status")?.toUpperCase();
 
-    const where: any = {
+    const where: Prisma.CaptureWhereInput = {
       userId: session.user.id,
     };
 
@@ -35,8 +35,10 @@ export async function GET(req: Request) {
     const mapped = captures.map(serializeCapture);
 
     return NextResponse.json(mapped);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -78,7 +80,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(serializeCapture(capture), { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

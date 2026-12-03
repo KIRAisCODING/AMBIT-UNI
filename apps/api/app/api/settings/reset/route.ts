@@ -130,7 +130,7 @@ export async function POST(req: Request) {
         },
       });
 
-      const areaEducation = await prisma.area.create({
+      await prisma.area.create({
         data: {
           name: "Education",
           icon: "GraduationCap",
@@ -156,7 +156,7 @@ export async function POST(req: Request) {
         },
       });
 
-      const areaSideProjects = await prisma.area.create({
+      await prisma.area.create({
         data: {
           name: "Side Projects",
           icon: "Rocket",

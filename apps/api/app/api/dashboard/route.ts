@@ -1,15 +1,43 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus, ProjectStatus, HabitFrequency } from "@prisma/client";
+import { TaskStatus, ProjectStatus, HabitFrequency, Priority } from "@prisma/client";
 import {
   getUserLocalToday,
   addDaysToDateOnly,
   toUtcStartOfDay,
-  toUtcEndOfDay,
 } from "@/lib/dateUtils";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import { isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
+
+type TodayFocusCategory = "OVERDUE" | "DUE_TODAY" | "IN_PROGRESS";
+
+type TodayFocusTask = {
+  id: string;
+  title: string;
+  dueDate: string | null;
+  scheduledDate: string | null;
+  priority: Priority;
+  status: TaskStatus;
+  category: TodayFocusCategory;
+  isOverdue: boolean;
+  daysOverdue: number;
+  isDueToday: boolean;
+  isInProgress: boolean;
+  projectName: string | null;
+  areaName: string | null;
+};
+
+type UpcomingTask = {
+  id: string;
+  title: string;
+  priority: Priority;
+  status: TaskStatus;
+  dueDate: string | null;
+  scheduledDate: string | null;
+  projectName: string | null;
+  areaName: string | null;
+};
 
 export async function GET(req: Request) {
   try {
@@ -27,7 +55,6 @@ export async function GET(req: Request) {
     // 1. Resolve Timezone Boundaries (Pure User-Local Clock)
     const todayStr = getUserLocalToday(timeZone);
     const todayStart = toUtcStartOfDay(todayStr, timeZone);
-    const todayEnd = toUtcEndOfDay(todayStr, timeZone);
     const tomorrowStr = addDaysToDateOnly(todayStr, 1);
     const upcomingEndStr = addDaysToDateOnly(todayStr, 7);
 
@@ -161,8 +188,8 @@ export async function GET(req: Request) {
     ]);
 
     // 3. Process Today / Focus Tasks (Deterministic Categorization & Deduping)
-    const todayFocusMap = new Map<string, any>();
-    const todayFocusTasks: any[] = [];
+    const todayFocusMap = new Map<string, TodayFocusTask>();
+    const todayFocusTasks: TodayFocusTask[] = [];
     let overdueCount = 0;
     let dueTodayCount = 0;
     let inProgressCount = 0;
@@ -240,14 +267,14 @@ export async function GET(req: Request) {
       if (a.category === "OVERDUE") {
         return (a.dueDate || "").localeCompare(b.dueDate || "");
       }
-      const priorityWeight: any = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
+      const priorityWeight: Record<string, number> = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
       const pDiff = (priorityWeight[b.priority] || 0) - (priorityWeight[a.priority] || 0);
       if (pDiff !== 0) return pDiff;
       return (a.dueDate || "").localeCompare(b.dueDate || "");
     });
 
     // 4. Process Upcoming Tasks (Rolling 7 Calendar Days, Strict Exclusion of Today/Focus)
-    const upcomingGroupsMap = new Map<string, any[]>();
+    const upcomingGroupsMap = new Map<string, UpcomingTask[]>();
 
     for (const task of activeTasks) {
       // Exclude every task already present in Today/Focus
@@ -343,10 +370,10 @@ export async function GET(req: Request) {
       }));
 
     // 6. Active Projects with Progress Formula
-    const activeProjectSummaries = activeProjects.map((proj: any) => {
+    const activeProjectSummaries = activeProjects.map((proj) => {
       const directTasks = Array.isArray(proj.tasks) ? proj.tasks : [];
       const subTasks = Array.isArray(proj.subProjects)
-        ? proj.subProjects.flatMap((sp: any) => (Array.isArray(sp.tasks) ? sp.tasks : []))
+        ? proj.subProjects.flatMap((sp) => (Array.isArray(sp.tasks) ? sp.tasks : []))
         : [];
       const allEligibleTasks = [...directTasks, ...subTasks];
       const totalTasks = allEligibleTasks.length;
@@ -399,7 +426,9 @@ export async function GET(req: Request) {
     };
 
     return NextResponse.json(responsePayload);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

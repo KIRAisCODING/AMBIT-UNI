@@ -1,5 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import { isValidDateOnly, getUserLocalToday } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
@@ -91,14 +92,19 @@ export async function POST(
       completed: true,
       date: dateStr,
     }, { status: 201 });
-  } catch (error: any) {
-    if (error.code === "P2002") {
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
       return NextResponse.json(
         { error: "Habit is already completed for this date." },
         { status: 409 }
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

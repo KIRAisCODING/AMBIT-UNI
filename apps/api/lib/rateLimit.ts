@@ -54,27 +54,48 @@ export function checkRateLimit(
 }
 
 // Test harness hook for isolated integration testing (only active under NODE_ENV === "test")
-let testSessionOverride: any = undefined;
+let testSessionOverride: AuthenticatedSession | null | undefined = undefined;
 
-export function __setTestSession(session: any) {
+/**
+ * Minimal authenticated session contract used by API handlers.
+ * Auth.js supplies the same shape via `auth()`.
+ */
+export type AuthenticatedSession = {
+  user: {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+  };
+};
+
+export function __setTestSession(session: AuthenticatedSession | null) {
   testSessionOverride = session;
 }
 
-/**
- * Authenticates the user session and applies the rate limiter.
- * Returns an object with the session (if successful) or errorResponse (if rejected).
- */
+type AuthenticationResult =
+  | { session: AuthenticatedSession; errorResponse?: never }
+  | { session?: never; errorResponse: NextResponse };
+
+/** Authenticates the request and applies the selected rate limit. */
 export async function authenticateAndRateLimit(
   category: keyof typeof LIMIT_CONFIGS
-): Promise<{ session?: any; errorResponse?: NextResponse }> {
-  const session =
+): Promise<AuthenticationResult> {
+  const resolved =
     process.env.NODE_ENV === "test" && testSessionOverride !== undefined
       ? testSessionOverride
       : await auth();
 
-  if (!session || !session.user || !session.user.id) {
+  if (typeof resolved?.user?.id !== "string" || !resolved.user.id) {
     return { errorResponse: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
+
+  const session: AuthenticatedSession = {
+    user: {
+      id: resolved.user.id,
+      name: resolved.user.name,
+      email: resolved.user.email,
+    },
+  };
 
   const limitResponse = checkRateLimit(category, session.user.id);
   if (limitResponse) {

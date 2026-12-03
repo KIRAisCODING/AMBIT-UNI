@@ -360,6 +360,25 @@ async function runHttpIntegrationSuite() {
     });
     assert(totalMatchingTasks === 1, 'Exactly one Task exists; zero duplicates created on retry');
 
+    const otherUsersTask = await prisma.task.create({
+      data: { userId: userB.id, title: 'Second tenant Task fixture' },
+    });
+    const invalidHistoricalLink = await prisma.capture.create({
+      data: {
+        content: 'Historical link fixture', userId: userA.id, status: 'PROMOTED',
+        promotedType: 'TASK', promotedId: otherUsersTask.id,
+      },
+    });
+    const staleRetry = await inboxPromoteRoute.POST(
+      createJsonRequest('http://localhost:3000/api/inbox/' + invalidHistoricalLink.id + '/promote', 'POST', {
+        target: 'TASK', title: 'Retry historical link',
+      }),
+      { params: Promise.resolve({ id: invalidHistoricalLink.id }) },
+    );
+    const staleBody = await staleRetry.json();
+    assert(staleRetry.status === 409 && staleBody.task === undefined,
+      'An invalid historical link cannot return a Task owned by a second tenant');
+
     // 3.4 Promotion to NOTE (Default Unpinned Behavior)
     const captureForNote = await prisma.capture.create({
       data: { userId: userA.id, content: '# Architecture Note Content', status: 'INBOX' },

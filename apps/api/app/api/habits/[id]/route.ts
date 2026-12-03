@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { HabitFrequency } from "@prisma/client";
+import { HabitFrequency, Prisma } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import {
   parseHabitDescription,
@@ -40,8 +40,10 @@ export async function GET(
     }
 
     return NextResponse.json(mapHabitToResponse(habit, { timeZone }));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -87,7 +89,7 @@ export async function PATCH(
       );
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.HabitUncheckedUpdateInput = {};
 
     // Name update
     if (body.name !== undefined) {
@@ -230,8 +232,10 @@ export async function PATCH(
     });
 
     return NextResponse.json(mapHabitToResponse(updatedHabit, { timeZone }));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -258,7 +262,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

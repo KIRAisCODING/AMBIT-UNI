@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { HabitFrequency } from "@prisma/client";
+import { HabitFrequency, Prisma } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import {
   parseWeekdaysInput,
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const archivedParam = searchParams.get("archived");
     const includeArchivedParam = searchParams.get("includeArchived");
 
-    const where: any = { userId };
+    const where: Prisma.HabitWhereInput = { userId };
 
     if (archivedParam === "true") {
       where.archivedAt = { not: null };
@@ -55,13 +55,15 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "desc" },
     });
 
-    const mapped = habits.map((h: any) =>
+    const mapped = habits.map((h) =>
       mapHabitToResponse(h, { timeZone })
     );
 
     return NextResponse.json(mapped);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -219,7 +221,9 @@ export async function POST(req: Request) {
 
     const mapped = mapHabitToResponse(habit, { timeZone });
     return NextResponse.json(mapped, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
