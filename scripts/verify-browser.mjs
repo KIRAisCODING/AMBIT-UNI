@@ -51,6 +51,18 @@ export async function verifyBrowser(chromium, origin) {
         taskPatch = request.postDataJSON();
         return route.fulfill({ json: { ...task, ...taskPatch } });
       }
+      if (pathname === '/api/calendar') {
+        const params = new URL(request.url()).searchParams;
+        return route.fulfill({ json: {
+          startDate: params.get('start'),
+          endDate: params.get('end'),
+          tasks: [task],
+          unscheduledTasks: [],
+          habits: [],
+          habitLogs: [],
+          projectMilestones: [],
+        } });
+      }
       if (pathname === '/api/sidebar') hierarchyRequests++;
       const responses = {
         '/api/auth/session': { user },
@@ -59,7 +71,6 @@ export async function verifyBrowser(chromium, origin) {
         '/api/sidebar': [area],
         '/api/tasks': [task],
         '/api/dashboard': {},
-        '/api/calendar': {},
       };
       return route.fulfill({ json: responses[pathname] ?? [] });
     };
@@ -149,6 +160,31 @@ export async function verifyBrowser(chromium, origin) {
     await refreshed;
     assert.ok(hierarchyRequests > previousRequests);
     console.log('Returning focus refreshes the hierarchy.');
+
+    const day = (value) => new Date(value).getUTCDay();
+    const difference = (start, end) => (Date.parse(end) - Date.parse(start)) / 86400000;
+    const rangedCalendarResponse = (matches) => page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/calendar' && url.searchParams.has('start') &&
+        url.searchParams.has('end') && matches(url.searchParams);
+    }, { timeout: 7000 }).then((response) => new URL(response.url()).searchParams);
+    const monthRequest = rangedCalendarResponse(() => true);
+    await page.getByRole('button', { name: 'Calendar', exact: true }).first().click();
+    const month = await monthRequest;
+    assert.equal(day(month.get('start')), 1);
+    assert.equal(day(month.get('end')), 0);
+    assert.ok([34, 41].includes(difference(month.get('start'), month.get('end'))));
+    const weekRequest = rangedCalendarResponse((params) => difference(params.get('start'), params.get('end')) === 6);
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    const week = await weekRequest;
+    const nextWeekRequest = rangedCalendarResponse((params) => params.get('start') !== week.get('start'));
+    await page.getByTitle('Next period').click();
+    const nextWeek = await nextWeekRequest;
+    assert.equal(day(week.get('start')), 1);
+    assert.equal(day(week.get('end')), 0);
+    assert.equal(difference(week.get('start'), week.get('end')), 6);
+    assert.equal(difference(week.get('start'), nextWeek.get('start')), 7);
+    console.log('Calendar requests the displayed Monday-first month and week ranges.');
   } finally {
     await browser.close();
   }
