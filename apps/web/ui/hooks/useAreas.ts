@@ -1,6 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AreaHierarchy } from '../types';
-import { apiClient } from '../lib/apiClient';
+import { ApiError, apiClient } from '../lib/apiClient';
+
+export interface AreaDeleteCounts {
+  projects: number;
+  tasks: number;
+  notes: number;
+  habits: number;
+}
+
+export interface HierarchyMutationResult {
+  success: boolean;
+  error?: string;
+  counts?: AreaDeleteCounts;
+}
 
 export function useAreas() {
   const [hierarchy, setHierarchy] = useState<AreaHierarchy[]>([]);
@@ -51,14 +64,20 @@ export function useAreas() {
     }
   };
 
-  const deleteArea = async (id: string): Promise<{ success: boolean; error?: string }> => {
+  const deleteArea = async (id: string): Promise<HierarchyMutationResult> => {
     try {
       await apiClient.delete(`/api/areas/${id}`);
       await fetchHierarchy();
       return { success: true };
-    } catch (err: any) {
-      console.error('Failed to delete area:', err);
-      return { success: false, error: err.message || 'Failed to delete area' };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        return { success: false, error: error.message, counts: error.data?.counts };
+      }
+      console.error('Failed to delete area:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete area',
+      };
     }
   };
 
@@ -107,7 +126,9 @@ export function useAreas() {
     }
   };
 
-  const updateHierarchy = async (newHierarchy: AreaHierarchy[]) => {
+  const updateHierarchy = async (
+    newHierarchy: AreaHierarchy[]
+  ): Promise<HierarchyMutationResult> => {
     const actions = {
       createArea,
       deleteArea,
@@ -116,8 +137,9 @@ export function useAreas() {
       createSubProject,
       deleteSubProject,
     };
-    await syncHierarchy(hierarchy, newHierarchy, rawHierarchyRef.current, actions);
+    const result = await syncHierarchy(hierarchy, newHierarchy, rawHierarchyRef.current, actions);
     await fetchHierarchy();
+    return result;
   };
 
   return {
@@ -140,13 +162,13 @@ async function syncHierarchy(
   newHierarchy: AreaHierarchy[],
   rawHierarchy: any[],
   actions: any
-) {
+): Promise<HierarchyMutationResult> {
   // 1. Check for deleted Areas
   for (const oldArea of oldHierarchy) {
     if (!newHierarchy.some((a) => a.name === oldArea.name)) {
       const rawArea = rawHierarchy.find((a) => a.name === oldArea.name);
-      if (rawArea) await actions.deleteArea(rawArea.id);
-      return;
+      if (rawArea) return await actions.deleteArea(rawArea.id);
+      return { success: true };
     }
   }
 
@@ -154,7 +176,7 @@ async function syncHierarchy(
   for (const newArea of newHierarchy) {
     if (!oldHierarchy.some((a) => a.name === newArea.name)) {
       await actions.createArea(newArea.name);
-      return;
+      return { success: true };
     }
   }
 
@@ -170,8 +192,8 @@ async function syncHierarchy(
     for (const oldProj of oldArea.projects) {
       if (!newArea.projects.some((p) => p.name === oldProj.name)) {
         const rawProj = rawArea.projects?.find((p: any) => p.name === oldProj.name);
-        if (rawProj) await actions.deleteProject(rawProj.id);
-        return;
+        if (rawProj) return await actions.deleteProject(rawProj.id);
+        return { success: true };
       }
     }
 
@@ -179,7 +201,7 @@ async function syncHierarchy(
     for (const newProj of newArea.projects) {
       if (!oldArea.projects.some((p) => p.name === newProj.name)) {
         await actions.createProject(newProj.name, rawArea.id);
-        return;
+        return { success: true };
       }
     }
 
@@ -195,8 +217,8 @@ async function syncHierarchy(
       for (const oldSub of oldProj.subProjects) {
         if (!newProj.subProjects.some((subProject) => subProject.name === oldSub.name)) {
           const rawSub = rawProj.subProjects?.find((sp: any) => sp.name === oldSub.name);
-          if (rawSub) await actions.deleteSubProject(rawSub.id);
-          return;
+          if (rawSub) return await actions.deleteSubProject(rawSub.id);
+          return { success: true };
         }
       }
 
@@ -204,9 +226,11 @@ async function syncHierarchy(
       for (const newSub of newProj.subProjects) {
         if (!oldProj.subProjects.some((subProject) => subProject.name === newSub.name)) {
           await actions.createSubProject(newSub.name, rawProj.id);
-          return;
+          return { success: true };
         }
       }
     }
   }
+
+  return { success: true };
 }

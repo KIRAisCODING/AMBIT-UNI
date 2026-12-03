@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 
 // 1. Load backend .env and target isolated test database ambit_test_db
 const envPath = path.join(__dirname, '../apps/api/.env');
-if (fs.existsSync(envPath)) {
+if (!process.env.DIRECT_URL && fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
     const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
