@@ -10,15 +10,28 @@ interface PromoteCaptureModalProps {
   onClose: () => void;
 }
 
+/**
+ * Resolve the capture's declared intent into a valid triage target.
+ * Tolerates legacy title-case payloads and falls back to TASK when no intent
+ * was declared. The user can always override the preselection below.
+ */
+function resolveIntendedTarget(value?: string | null): 'TASK' | 'NOTE' | 'HABIT' {
+  const normalized = String(value || '').toUpperCase();
+  if (normalized === 'NOTE' || normalized === 'HABIT') {
+    return normalized;
+  }
+  return 'TASK';
+}
+
 export default function PromoteCaptureModal({
   capture,
   hierarchy = [],
   onPromote,
   onClose,
 }: PromoteCaptureModalProps) {
-  // Target type: default to capture.type ('TASK', 'NOTE', 'HABIT')
-  const [targetType, setTargetType] = useState<'TASK' | 'NOTE' | 'HABIT'>(
-    capture.type || 'TASK'
+  // Target type: preselect the capture's persisted intent ('TASK', 'NOTE', 'HABIT')
+  const [targetType, setTargetType] = useState<'TASK' | 'NOTE' | 'HABIT'>(() =>
+    resolveIntendedTarget(capture.type)
   );
 
   // Common fields

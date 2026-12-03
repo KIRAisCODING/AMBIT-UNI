@@ -2,6 +2,7 @@ import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { CaptureStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { serializeCapture } from "@/app/api/inbox/captureIntent";
 
 export async function PATCH(
   req: Request,
@@ -38,10 +39,9 @@ export async function PATCH(
 
     return NextResponse.json({
       success: true,
-      capture: restored,
+      capture: serializeCapture(restored),
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
-

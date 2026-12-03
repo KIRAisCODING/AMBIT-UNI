@@ -2,6 +2,10 @@ import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { CaptureStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
+import {
+  normalizeCaptureIntent,
+  serializeCapture,
+} from "@/app/api/inbox/captureIntent";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -23,20 +27,7 @@ export async function GET(
       return NextResponse.json({ error: "Capture not found" }, { status: 404 });
     }
 
-    return NextResponse.json({
-      id: capture.id,
-      content: capture.content,
-      rawContent: capture.content,
-      status: capture.status,
-      promotedType: capture.promotedType,
-      promotedId: capture.promotedId,
-      trashedAt: capture.trashedAt,
-      createdAt: capture.createdAt.toISOString(),
-      updatedAt: capture.updatedAt.toISOString(),
-      type: "Task",
-      assignment: "later",
-      tags: [],
-    });
+    return NextResponse.json(serializeCapture(capture));
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -74,6 +65,15 @@ export async function PATCH(
       updateData.content = content;
     }
 
+    // Optional intent survives inline edits; omitted type leaves intent intact.
+    if (body.type !== undefined) {
+      const intent = normalizeCaptureIntent(body.type);
+      if (!intent.ok) {
+        return NextResponse.json({ error: intent.error }, { status: 400 });
+      }
+      updateData.intendedType = intent.value;
+    }
+
     if (body.status !== undefined) {
       const s = String(body.status).toUpperCase();
       if (s === "TRASHED") {
@@ -90,20 +90,7 @@ export async function PATCH(
       data: updateData,
     });
 
-    return NextResponse.json({
-      id: updated.id,
-      content: updated.content,
-      rawContent: updated.content,
-      status: updated.status,
-      promotedType: updated.promotedType,
-      promotedId: updated.promotedId,
-      trashedAt: updated.trashedAt,
-      createdAt: updated.createdAt.toISOString(),
-      updatedAt: updated.updatedAt.toISOString(),
-      type: "Task",
-      assignment: "later",
-      tags: [],
-    });
+    return NextResponse.json(serializeCapture(updated));
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
