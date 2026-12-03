@@ -522,6 +522,7 @@ export default function HabitsView({
                   </span>
                 </div>
                 <button 
+                  aria-label="Close habit details"
                   onClick={() => setSelectedHabit(null)}
                   className="p-1.5 hover:bg-surfaceSecondary text-textSecondary hover:text-textPrimary rounded-full transition-colors cursor-pointer"
                 >

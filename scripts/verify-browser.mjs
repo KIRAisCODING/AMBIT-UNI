@@ -4,6 +4,7 @@ export async function verifyBrowser(chromium, origin) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.setDefaultTimeout(10000);
     const user = { id: 'fixture-user', name: 'Local Checks' };
     const captures = ['NOTE', 'HABIT'].map((type) => ({
       id: type,
@@ -24,6 +25,8 @@ export async function verifyBrowser(chromium, origin) {
       createdAt: new Date().toISOString(), tags: [],
     };
     let taskPatch;
+    let habitCreated;
+    let brainPayload;
     let hierarchyRequests = 0;
     let projectCreated = false;
     let areaDeleteAttempted = false;
@@ -51,6 +54,22 @@ export async function verifyBrowser(chromium, origin) {
         taskPatch = request.postDataJSON();
         return route.fulfill({ json: { ...task, ...taskPatch } });
       }
+      if (pathname === '/api/brain/chat' && request.method() === 'POST') {
+        brainPayload = request.postDataJSON();
+        return route.fulfill({ json: { text: 'Saved workspace fixture answer', mode: 'heuristic' } });
+      }
+      if (pathname === '/api/habits' && request.method() === 'POST') {
+        habitCreated = request.postDataJSON();
+        return route.fulfill({ status: 201, json: {
+          ...habitCreated, id: 'fixture-habit', completedDays: [], completedToday: false,
+        } });
+      }
+      if (pathname === '/api/habits/fixture-habit' && request.method() === 'PATCH') {
+        habitCreated = { ...habitCreated, ...request.postDataJSON() };
+        return route.fulfill({ json: {
+          ...habitCreated, id: 'fixture-habit', completedDays: [], completedToday: false,
+        } });
+      }
       if (pathname === '/api/calendar') {
         const params = new URL(request.url()).searchParams;
         return route.fulfill({ json: {
@@ -70,7 +89,13 @@ export async function verifyBrowser(chromium, origin) {
         '/api/inbox': captures,
         '/api/sidebar': [area],
         '/api/tasks': [task],
+        '/api/habits': habitCreated ? [{ ...habitCreated, id: 'fixture-habit', completedDays: [] }] : [],
         '/api/dashboard': {},
+        '/api/analytics': {
+          areaProgress: {}, momentumData: [], habitHeatmap: {},
+          unassignedCount: 0, activeProjects: [],
+          thisWeekMetrics: { completedThisWeek: 0, createdThisWeek: 0, habitCompletionRate: 0, activeProjectsCount: 0 },
+        },
       };
       return route.fulfill({ json: responses[pathname] ?? [] });
     };
@@ -185,6 +210,67 @@ export async function verifyBrowser(chromium, origin) {
     assert.equal(difference(week.get('start'), week.get('end')), 6);
     assert.equal(difference(week.get('start'), nextWeek.get('start')), 7);
     console.log('Calendar requests the displayed Monday-first month and week ranges.');
+
+    await page.getByRole('button', { name: 'Habits', exact: true }).first().click();
+    await page.getByRole('button', { name: 'New Habit', exact: true }).click();
+    await page.getByPlaceholder('e.g. Drink 3L water daily').fill('Selected days routine');
+    await page.getByRole('button', { name: 'Weekly', exact: true }).click();
+    const weekdays = page.getByRole('group', { name: 'Selected weekdays' });
+    for (const name of ['Monday', 'Wednesday', 'Friday']) {
+      await weekdays.getByRole('button', { name, exact: true }).click();
+      assert.equal(await weekdays.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
+    }
+    const created = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/habits' && response.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Create Habit', exact: true }).last().click();
+    await created;
+    assert.equal(habitCreated.frequency, 'WEEKLY');
+    assert.deepEqual(habitCreated.weekdays, [1, 3, 5]);
+    await page.getByText('Selected days routine', { exact: true }).first().click();
+    const editWeekdays = page.getByRole('group', { name: 'Selected weekdays' });
+    for (const name of ['Monday', 'Wednesday', 'Friday']) {
+      const chip = editWeekdays.getByRole('button', { name, exact: true, pressed: true });
+      await chip.click();
+    }
+    const saved = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/habits/fixture-habit' && response.request().method() === 'PATCH'
+    );
+    await page.getByRole('button', { name: 'Save schedule', exact: true }).click();
+    await saved;
+    assert.equal(habitCreated.weekdays, null);
+    console.log('Weekly Habit creation saves Monday, Wednesday and Friday, and editing can clear the schedule.');
+
+    await page.getByRole('button', { name: 'Close habit details', exact: true }).click();
+    await page.getByRole('button', { name: 'Analytics', exact: true }).first().click();
+    const cards = [
+      'life-focus', 'momentum', 'active-projects', 'why-am-i-stuck',
+      'habit-consistency', 'unassigned-thoughts', 'this-week', 'attention-required', 'next-week',
+    ];
+    for (const card of cards) await page.locator('#card-' + card).waitFor();
+    console.log('The canonical nine Analytics cards render.');
+
+    const signedOut = await browser.newPage();
+    try {
+      await signedOut.route('**/api/**', (route) => route.fulfill({
+        json: new URL(route.request().url()).pathname === '/api/auth/session' ? null : [],
+      }));
+      await signedOut.goto(origin);
+      await signedOut.getByRole('button', { name: 'Continue with Google', exact: true }).waitFor();
+    } finally {
+      await signedOut.close();
+    }
+    console.log('The signed-out app offers Google authentication.');
+
+    await page.getByRole('button', { name: /^Ask My Brain/ }).first().click();
+    const chatInput = page.getByPlaceholder('Search, filter, or chat about your thoughts...');
+    await chatInput.fill('List my tasks');
+    await chatInput.press('Enter');
+    await page.getByText('Saved workspace fixture answer', { exact: true }).waitFor();
+    assert.equal(Object.hasOwn(brainPayload, 'items'), false);
+    assert.equal(brainPayload.messages.at(-1).text, 'List my tasks');
+    await page.getByText(/AI.*advisory|AI-generated/i).first().waitFor();
+    console.log('Ask My Brain submits conversation text and labels generated answers.');
   } finally {
     await browser.close();
   }

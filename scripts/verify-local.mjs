@@ -13,8 +13,9 @@ const suites = {
   capture: ['scratch/test_workflow_hierarchy_regression.js'],
   hierarchy: ['scratch/test_workflow_hierarchy_regression.js', 'scratch/test_milestone_2_2_http.js', 'scratch/test_milestone_2_5_http.js'],
   habits: ['scratch/test_milestone_2_4_http.js'],
-  security: ['scratch/test_milestone_2_1_http.js', 'scratch/test_milestone_2_6_http.js'],
+  security: ['scratch/test_milestone_2_1_http.js', 'scratch/test_milestone_2_6_http.js', 'scratch/test_brain_local.js'],
   analytics: ['scratch/test_milestone_2_6_http.js'],
+  brain: ['scratch/test_brain_local.js'],
 };
 
 const suite = process.argv[2];

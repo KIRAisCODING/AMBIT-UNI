@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
-  X, Send, Sparkles, User, Brain, AlertCircle, RefreshCw 
+  X, Send, Sparkles, User, Brain, AlertCircle, RefreshCw, Info
 } from 'lucide-react';
 import { BrainItem } from '../types';
 
@@ -15,11 +15,11 @@ interface ChatMessage {
   text: string;
 }
 
-export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
+export default function BrainChat({ isOpen, onClose }: BrainChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     { 
       role: 'assistant', 
-      text: "Hello! I am AMBIT, your External Brain Assistant. I have indexed your captured thoughts, tasks, habits, and journals. Ask me anything, or tell me to synthesize or find something!" 
+      text: "Ask about your saved tasks, notes, habits, projects or areas."
     }
   ]);
   const [input, setInput] = useState('');
@@ -58,10 +58,9 @@ export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
       const response = await fetch('/api/brain/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: updatedMessages,
-          items: items // Send database context for Gemini
-        })
+        // The server loads authenticated, userId-scoped workspace data itself.
+        // `items` is intentionally not sent as AI authority.
+        body: JSON.stringify({ messages: updatedMessages })
       });
 
       if (!response.ok) {
@@ -86,7 +85,7 @@ export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
     setMessages([
       { 
         role: 'assistant', 
-        text: "External Brain index refreshed. Ask me any question about your captured ideas or planned tasks!" 
+        text: "Conversation cleared."
       }
     ]);
     setError(null);
@@ -102,10 +101,6 @@ export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
           </div>
           <div>
             <h3 className="font-bold text-sm text-textPrimary font-headline">Ask My Brain</h3>
-            <span className="text-[10px] text-green-600 font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-ping" />
-              Gemini Core Active
-            </span>
           </div>
         </div>
 
@@ -126,10 +121,11 @@ export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
         </div>
       </div>
 
-      {/* Database Quick Stats bar */}
-      <div className="px-5 py-2.5 bg-surfaceSecondary/50 border-b border-border flex items-center justify-between text-[10px] text-textSecondary font-semibold">
-        <span>KNOWLEDGE BASE CONTEXT</span>
-        <span>{items.length} items parsed</span>
+      <div className="px-5 py-2 border-b border-border flex items-start gap-2 text-textSecondary">
+        <Info size={13} className="shrink-0 mt-0.5" />
+        <p className="text-[10px] leading-snug">
+          AI-generated answers use your saved workspace and are advisory.
+        </p>
       </div>
 
       {/* Message History */}
@@ -211,9 +207,6 @@ export default function BrainChat({ items, isOpen, onClose }: BrainChatProps) {
             <Send size={20} />
           </button>
         </div>
-        <p className="text-[9px] text-textSecondary text-center mt-2.5 font-medium">
-          Powered by Gemini 2.5 Flash. Fully private context.
-        </p>
       </form>
     </div>
   );
