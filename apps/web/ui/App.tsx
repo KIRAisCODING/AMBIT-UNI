@@ -29,6 +29,37 @@ import DashboardView from './components/DashboardView';
 import LoginPage from './components/LoginPage';
 
 export default function App() {
+  const { settings, updateSettings, resetData, isAuthenticated, isLoading, logout, user } = useSettings();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-textPrimary flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-textSecondary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  return (
+    <Workspace
+      settings={settings}
+      updateSettings={updateSettings}
+      resetData={resetData}
+      logout={logout}
+      user={user}
+    />
+  );
+}
+
+type WorkspaceProps = Pick<
+  ReturnType<typeof useSettings>,
+  'settings' | 'updateSettings' | 'resetData' | 'logout' | 'user'
+>;
+
+function Workspace({ settings, updateSettings, resetData, logout, user }: WorkspaceProps) {
   // Navigation tabs state
   const [activeTab, setActiveTab] = useState<ActiveTab>('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -40,7 +71,6 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
 
   // Hook integrations
-  const { settings, updateSettings, resetData, isAuthenticated, isLoading, logout, user } = useSettings();
   const { hierarchy, updateHierarchy, createSubProject } = useAreas();
   const { tasks, items, createTask, updateTask, deleteTask, assignTask, reorderTasks, refreshTasks } = useTasks();
   const { habits, addHabit, toggleHabitDay, deleteHabit, updateHabit } = useHabits();
@@ -79,18 +109,6 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [chatOpen, sidebarOpen]);
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background text-textPrimary flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-textSecondary border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <LoginPage />;
-  }
 
   // 1. Capture new concepts (with Gemini Integration!)
   const handleCaptureItem = async (

@@ -289,11 +289,18 @@ export async function verifyBrowser(chromium, origin) {
 
     const signedOut = await browser.newPage();
     try {
-      await signedOut.route('**/api/**', (route) => route.fulfill({
-        json: new URL(route.request().url()).pathname === '/api/auth/session' ? null : [],
-      }));
+      const signedOutRequests = [];
+      await signedOut.route('**/api/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        signedOutRequests.push(pathname);
+        return route.fulfill({
+          status: pathname === '/api/auth/session' ? 200 : 401,
+          json: null,
+        });
+      });
       await signedOut.goto(origin);
       await signedOut.getByRole('button', { name: 'Continue with Google', exact: true }).waitFor();
+      assert.deepEqual(signedOutRequests, ['/api/auth/session']);
     } finally {
       await signedOut.close();
     }
