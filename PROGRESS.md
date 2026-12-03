@@ -13,9 +13,12 @@
 | Foundation security | Verified | auth-and-ai-baseline | local-3f5480bc52a83855c2143c2d9b8aba3ff7035fc25ec0c026aae9368c25eaafab | Disposable PostgreSQL and synthetic provider checks passed 54/54. Chromium exercised signed-out entry and advisory Brain chat without client-supplied workspace context. |
 | Foundation Analytics | Verified | analytics-preservation | local-bb9dd308397820ce843a61cf675ca24e60bcfe64da3507e6b3462fbee17f1f37 | PostgreSQL passed 97/97 checks for real aggregates, cold-project thresholds, unchanged phase, deduplicated suggestions and weekday adherence. Chromium rendered all nine cards, empty-state guidance and a real fixture blocker. |
 | Foundation API quality | Verified | api-lint | local-e530f5dfae2ab3c899c5266d89ecbe0db52e05b03a3e2b8d2be0a62378d4cdd7 | API ESLint and both TypeScript checks passed. Disposable PostgreSQL verified 65/65 Capture, 99/99 Habit, 71/71 API isolation, 97/97 Analytics/settings and 54/54 Brain assertions. |
+| Foundation release | Verified | integration-gates | Orchestrator | All eight checks passed in separate detached local clones of 5176e19. |
 
 FORCE planning checkpoint validated in draft state against approved specification f2f6ac703c691863e7f7a93f9b74d25c6213e80f5e9d575f420c07815ecd35b5. Reviewed the current workspace layout against migration commit bc186a6 and approval commit f0f4707. The ordered foundation phases are recorded in the plan.
 
-Scope review resolved the inherited Priority 5 blocker. The two secondary proposals remain open in the specification. The foundation plan is active.
+Scope review resolved the inherited Priority 5 blocker. The two secondary proposals remain open in the specification. The foundation implementation scope retains the three approved Inbox promotion targets.
 
 The disposable host verification runner applied every Prisma migration. Existing integration checks passed with 72/72 entity, 65/65 date/dashboard, 85/85 hierarchy, 70/70 API, and 84/84 Analytics/settings assertions. The baseline ESLint configuration initially reported errors. The existing lint gate now passes without changing the rules.
+
+FORCE verification requested for the approved specification and the committed foundation revision. The implementation at 5176e19b38ba60e88b7d6dbec88daddf149ec618 passed dependency installation, API lint, both TypeScript checks, production build, PostgreSQL API and domain suites, and Chromium workflows. The handoff commit changes only this progress record. Google sign-in entry and Gemini behavior were exercised with local fixtures and provider stubs.
