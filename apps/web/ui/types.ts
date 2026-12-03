@@ -95,7 +95,7 @@ export interface BrainItem {
   status?: TaskStatus;
   completed?: boolean;
   completedAt?: string;
-  dueDate?: string;
+  dueDate?: string | null;
   deadline?: string;
   scheduledDate?: string; // YYYY-MM-DD format
   smartSummary?: string;

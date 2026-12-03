@@ -17,9 +17,17 @@ export async function verifyBrowser(chromium, origin) {
       name: 'Fixture Area',
       projects: [{ id: 'fixture-project', name: 'Existing Project', subProjects: [] }],
     };
+    const task = {
+      id: 'fixture-task', title: 'Fixture Task', description: 'Original description',
+      projectId: 'fixture-project', status: 'TODO', priority: 'LOW',
+      dueDate: '2027-01-09T12:30:00.000Z', scheduledDate: '2027-01-07',
+      createdAt: new Date().toISOString(), tags: [],
+    };
+    let taskPatch;
+    let hierarchyRequests = 0;
     let projectCreated = false;
     let areaDeleteAttempted = false;
-    await page.route('**/api/**', async (route) => {
+    const mockApi = async (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
       if (pathname === '/api/projects' && request.method() === 'POST') {
@@ -39,16 +47,23 @@ export async function verifyBrowser(chromium, origin) {
           },
         });
       }
+      if (pathname === '/api/tasks/fixture-task' && request.method() === 'PATCH') {
+        taskPatch = request.postDataJSON();
+        return route.fulfill({ json: { ...task, ...taskPatch } });
+      }
+      if (pathname === '/api/sidebar') hierarchyRequests++;
       const responses = {
         '/api/auth/session': { user },
         '/api/settings': { theme: 'light', onboardingCompleted: true },
         '/api/inbox': captures,
         '/api/sidebar': [area],
+        '/api/tasks': [task],
         '/api/dashboard': {},
         '/api/calendar': {},
       };
       return route.fulfill({ json: responses[pathname] ?? [] });
-    });
+    };
+    await page.route('**/api/**', mockApi);
 
     await page.goto(origin);
     await page.getByRole('button', { name: 'Inbox', exact: true }).first().click();
@@ -81,6 +96,59 @@ export async function verifyBrowser(chromium, origin) {
     await error.getByText('Projects: 2', { exact: true }).waitFor();
     assert.equal(areaDeleteAttempted, true);
     console.log('Area conflict produces visible feedback.');
+
+    await areaRow.getByText('Fixture Area', { exact: true }).click();
+    const projectCard = page.locator('main').getByRole('button', { name: /Existing Project/ });
+    await projectCard.click({ timeout: 5000 });
+    await page.locator('main').getByRole('heading', { name: /Existing Project Workspace/ }).waitFor();
+    console.log('The Area canvas opens the selected child Project workspace.');
+
+    for (const width of [390, 820]) {
+      const touchPage = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: true });
+      try {
+        await touchPage.route('**/api/**', mockApi);
+        await touchPage.goto(origin);
+        if (width < 768) await touchPage.getByTitle('Open sidebar').tap();
+        const addProject = touchPage.locator('#tour-area-row').getByTitle('Add Project');
+        await addProject.waitFor();
+        const opacity = await addProject.evaluate((button) => getComputedStyle(button.parentElement).opacity);
+        assert.equal(opacity, '1', 'Touch hierarchy actions must be shown without hover');
+        await addProject.tap();
+        await touchPage.getByPlaceholder('Project name...').waitFor();
+      } finally {
+        await touchPage.close();
+      }
+    }
+    console.log('Touch hierarchy controls work at 390px and 820px.');
+
+    await page.getByRole('button', { name: 'Tasks', exact: true }).first().click();
+    await page.getByTitle('Edit Task').click();
+    assert.equal(await page.getByLabel('Status', { exact: true }).inputValue(), 'TODO');
+    assert.equal(await page.getByLabel('Priority', { exact: true }).inputValue(), 'LOW');
+    assert.equal(await page.getByLabel('Due Date', { exact: true }).inputValue(), '2027-01-09');
+    assert.equal(await page.getByLabel('Scheduled Date', { exact: true }).inputValue(), '2027-01-07');
+    await page.getByLabel('Status', { exact: true }).selectOption('IN_PROGRESS');
+    await page.getByLabel('Priority', { exact: true }).selectOption('URGENT');
+    await page.getByLabel('Due Date', { exact: true }).fill('');
+    const patched = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/tasks/fixture-task' && response.request().method() === 'PATCH'
+    );
+    await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await patched;
+    assert.equal(taskPatch.status, 'IN_PROGRESS');
+    assert.equal(taskPatch.priority, 'URGENT');
+    assert.equal(taskPatch.dueDate, null);
+    assert.equal(taskPatch.scheduledDate, '2027-01-07');
+    assert.equal(taskPatch.projectId, 'fixture-project');
+    console.log('Task editing preserves Project placement and independently updates due and scheduled dates.');
+
+    await page.waitForTimeout(4100);
+    const previousRequests = hierarchyRequests;
+    const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/sidebar');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await refreshed;
+    assert.ok(hierarchyRequests > previousRequests);
+    console.log('Returning focus refreshes the hierarchy.');
   } finally {
     await browser.close();
   }

@@ -227,6 +227,7 @@ export default function App() {
           notes={notes}
           habits={habits}
           hierarchy={hierarchy}
+          onSelectProject={setSelectedSubProject}
           onCreateSubProject={createSubProject}
           onToggleComplete={handleToggleComplete}
           onDeleteItem={handleDeleteItem}

@@ -731,12 +731,17 @@ export default function TasksView({
       {/* Edit Modal */}
       {editingTask && (
         <EditInboxItemModal
+          taskFields
           item={{
             id: editingTask.id,
             content: editingTask.title,
             title: editingTask.title,
+            description: editingTask.description || undefined,
             type: 'Task',
-            assignment: editingTask.areaId ? 'now' : 'later',
+            assignment: editingTask.areaId || editingTask.projectId || editingTask.subProjectId ? 'now' : 'later',
+            status: editingTask.status,
+            priority: editingTask.priority,
+            dueDate: editingTask.dueDate || undefined,
             areaId: editingTask.areaId || undefined,
             projectId: editingTask.projectId || undefined,
             subProjectId: editingTask.subProjectId || undefined,
@@ -749,6 +754,9 @@ export default function TasksView({
             await onUpdateTask(id, {
               title: updates.title || updates.content,
               description: updates.description,
+              status: updates.status,
+              priority: updates.priority,
+              dueDate: updates.dueDate,
               areaId: updates.areaId || null,
               projectId: updates.projectId || null,
               subProjectId: updates.subProjectId || null,

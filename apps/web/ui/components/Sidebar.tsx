@@ -426,7 +426,7 @@ export default function Sidebar({
                     </div>
 
                     {/* Actions: Add project or Delete Area */}
-                    <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/item:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/item:opacity-100">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -511,7 +511,7 @@ export default function Sidebar({
                               </div>
 
                               {/* Action Buttons */}
-                              <div className="flex items-center gap-0.5 opacity-0 group-hover/project:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-0.5 transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/project:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/project:opacity-100">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -581,7 +581,7 @@ export default function Sidebar({
                                       {/* Delete SubProject Icon */}
                                       <button
                                         onClick={(e) => handleDeleteSubProject(e, area.name, project.name, subProj.name)}
-                                        className="opacity-0 group-hover/sub:opacity-100 p-0.5 hover:bg-red-50 hover:text-red-600 rounded transition-opacity"
+                                        className="transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/sub:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/sub:opacity-100 p-0.5 hover:bg-red-50 hover:text-red-600 rounded"
                                         title="Delete SubProject"
                                       >
                                         <Trash2 size={20} />

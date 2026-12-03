@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AreaHierarchy } from '../types';
 import { ApiError, apiClient } from '../lib/apiClient';
+import { useQuerySubscriber } from '../context/QueryCoordinator';
 
 export interface AreaDeleteCounts {
   projects: number;
@@ -53,6 +54,10 @@ export function useAreas() {
   useEffect(() => {
     fetchHierarchy();
   }, [fetchHierarchy]);
+
+  // Revalidate when the query coordinator signals hierarchy changes
+  // (e.g. mutations from other views or refetch on return to the app).
+  useQuerySubscriber('hierarchy', fetchHierarchy);
 
   const createArea = async (name: string) => {
     try {
