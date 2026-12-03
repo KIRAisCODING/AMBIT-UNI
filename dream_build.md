@@ -2,6 +2,8 @@
 
 # AMBIT — THE MASTER PRODUCT VISION & SYSTEM CONSTITUTION
 
+**Status:** APPROVED
+
 **Document purpose:** Establish the definitive product philosophy, identity, functional vision, system behaviour, architectural principles, and long-term direction of AMBIT.
 
 **Audience:** Product developers, software architects, designers, contributors, and AI engineering agents, including Claude, OpenAI Codex, DeepSeek, and future development systems.
