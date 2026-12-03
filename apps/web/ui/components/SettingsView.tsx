@@ -6,8 +6,8 @@ import {
 import FeedbackModal from './FeedbackModal';
 
 interface SettingsViewProps {
-  onResetData: () => void;
-  onClearAll: () => void;
+  onResetData: () => Promise<void>;
+  onClearAll: () => Promise<void>;
   theme: 'light' | 'dark';
   setTheme: (t: 'light' | 'dark') => void;
   settings?: {
@@ -27,24 +27,6 @@ interface SettingsViewProps {
   onLogout?: () => void;
 }
 
-const safeConfirm = (message: string): boolean => {
-  try {
-    return window.confirm(message);
-  } catch (err) {
-    console.warn("confirm() blocked or failed, defaulting to true:", err);
-    return true;
-  }
-};
-
-const safeAlert = (message: string): void => {
-  try {
-    window.alert(message);
-  } catch (err) {
-    console.warn("alert() blocked or failed:", err);
-  }
-};
-
-
 export default function SettingsView({ 
   onResetData, 
   onClearAll,
@@ -55,6 +37,21 @@ export default function SettingsView({
   user,
   onLogout
 }: SettingsViewProps) {
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  const runReset = async (message: string, reset: () => Promise<void>) => {
+    if (!window.confirm(message)) return;
+    setResetError(null);
+    setResetting(true);
+    try {
+      await reset();
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : 'Unable to reset workspace.');
+      setResetting(false);
+    }
+  };
+
   // Mock Settings States
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [dailyReviewReminder, setDailyReviewReminder] = useState(settings?.dailyReviewReminder ?? true);
@@ -300,12 +297,8 @@ export default function SettingsView({
                   </p>
                 </div>
                 <button
-                  onClick={() => {
-                    if (safeConfirm("Restore seeded items? This will reset custom content.")) {
-                      onResetData();
-                      safeAlert("Workspace reset complete!");
-                    }
-                  }}
+                  disabled={resetting}
+                  onClick={() => void runReset("Restore seeded items? This will reset custom content.", onResetData)}
                   className="bg-pill-active text-pill-active-text hover:opacity-90 px-4.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors text-center shrink-0 cursor-pointer"
                 >
                   Seed Default Data
@@ -319,21 +312,18 @@ export default function SettingsView({
                     <span>Hard Reset Sandbox</span>
                   </h4>
                   <p className="text-xs text-textSecondary mt-1 max-w-md">
-                    Permanently deletes all tasks, ideas, journals, and habit histories from your local storage. This action is irreversible.
+                    Permanently deletes all tasks, ideas, journals, and habit histories from your workspace. This action is irreversible.
                   </p>
                 </div>
                 <button
-                  onClick={() => {
-                    if (safeConfirm("Permanently erase ALL items? This cannot be undone.")) {
-                      onClearAll();
-                      safeAlert("Sandbox cleared!");
-                    }
-                  }}
+                  disabled={resetting}
+                  onClick={() => void runReset("Permanently erase ALL items? This cannot be undone.", onClearAll)}
                   className="bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/20 dark:text-red-300 px-4.5 py-2 rounded-xl text-xs font-semibold transition-colors text-center shrink-0 cursor-pointer"
                 >
                   Clear All Data
                 </button>
               </div>
+              {resetError && <p role="alert" className="text-xs text-red-600">{resetError}</p>}
             </div>
           </div>
 

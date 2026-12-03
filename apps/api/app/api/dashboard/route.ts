@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { TaskStatus, ProjectStatus, HabitFrequency, Priority } from "@prisma/client";
 import {
   getUserLocalToday,
+  normalizeTimeZone,
   addDaysToDateOnly,
   toUtcStartOfDay,
 } from "@/lib/dateUtils";
@@ -46,11 +47,12 @@ export async function GET(req: Request) {
     const userId = session.user.id;
 
     const { searchParams } = new URL(req.url);
-    const timeZone =
+    const timeZone = normalizeTimeZone(
       req.headers.get("x-timezone") ||
       searchParams.get("timezone") ||
       searchParams.get("timeZone") ||
-      "UTC";
+      "UTC"
+    );
 
     // 1. Resolve Timezone Boundaries (Pure User-Local Clock)
     const todayStr = getUserLocalToday(timeZone);
@@ -88,7 +90,7 @@ export async function GET(req: Request) {
       const hourFormatter = new Intl.DateTimeFormat("en-US", {
         timeZone,
         hour: "numeric",
-        hour12: false,
+        hourCycle: "h23",
       });
       const hour = parseInt(hourFormatter.format(new Date()), 10);
       if (hour >= 12 && hour < 17) greetingText = "Good afternoon";

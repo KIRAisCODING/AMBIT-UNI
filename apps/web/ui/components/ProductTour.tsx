@@ -19,23 +19,21 @@ interface TourStep {
   beforeStep?: () => void;
 }
 
-export default function ProductTour({
-  onboardingCompleted,
+export default function ProductTour({ onboardingCompleted, ...props }: ProductTourProps) {
+  return onboardingCompleted ? null : <ActiveProductTour {...props} />;
+}
+
+function ActiveProductTour({
   onUpdateSettings,
   setActiveTab,
   setSelectedSubProject,
   sidebarOpen,
   setSidebarOpen
-}: ProductTourProps) {
+}: Omit<ProductTourProps, 'onboardingCompleted'>) {
   const [step, setStep] = useState<number>(-1); // -1: Welcome modal, 0 to 11: Tour steps, 12: Final modal
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0, arrowDir: 'top' });
-
-  // If already onboardingCompleted, don't render anything
-  if (onboardingCompleted) {
-    return null;
-  }
 
   // Steps definition
   const steps: TourStep[] = [
@@ -362,11 +360,11 @@ export default function ProductTour({
           </div>
 
           <h2 className="text-2xl font-headline font-bold text-textPrimary mb-3 tracking-tight">
-            That's Ambit
+            That&apos;s Ambit
           </h2>
 
           <p className="text-sm text-textSecondary leading-relaxed mb-6 max-w-sm">
-            Don't try to organize everything upfront. Keep your thinking low friction.
+            Don&apos;t try to organize everything upfront. Keep your thinking low friction.
           </p>
 
           {/* Workflow flowchart */}
@@ -444,10 +442,11 @@ export default function ProductTour({
       {/* Interactive Tooltip Card Container */}
       <div
         ref={tooltipRef}
-        className="absolute bg-surface dark:bg-zinc-950 border border-border/80 p-5 rounded-2xl shadow-2xl w-[320px] pointer-events-auto animate-scale-in z-50 flex flex-col"
-        style={{
-          top: tooltipPos.top,
-          left: tooltipPos.left,
+        className="absolute bg-surface dark:bg-zinc-950 border border-border/80 p-5 rounded-2xl shadow-2xl w-[320px] max-w-[calc(100%_-_2rem)] pointer-events-auto animate-scale-in z-50 flex flex-col"
+        style={targetRect ? { top: tooltipPos.top, left: tooltipPos.left } : {
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
         }}
       >
         {/* Step Indicator Header */}

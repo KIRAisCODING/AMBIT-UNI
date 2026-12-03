@@ -19,7 +19,7 @@ const QueryCoordinatorContext = createContext<QueryCoordinatorContextValue | nul
 
 export function QueryCoordinatorProvider({ children }: { children: React.ReactNode }) {
   const subscribersRef = useRef<Map<InvalidationKey, Set<() => void>>>(new Map());
-  const lastFocusRef = useRef<number>(Date.now());
+  const lastFocusRef = useRef(0);
 
   const subscribe = useCallback((key: InvalidationKey, callback: () => void) => {
     if (!subscribersRef.current.has(key)) {

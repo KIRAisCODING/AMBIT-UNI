@@ -25,6 +25,15 @@ export async function verifyBrowser(chromium, origin) {
       dueDate: '2027-01-09T12:30:00.000Z', scheduledDate: '2027-01-07',
       createdAt: new Date().toISOString(), tags: [],
     };
+    let onboardingCompleted = false;
+    const settings = {
+      userName: user.name,
+      userEmail: 'fixture@example.com',
+      theme: 'light',
+      dailyReviewReminder: true,
+      streakAlerts: true,
+      calendarSync: false,
+    };
     let taskPatch;
     let habitCreated;
     let brainPayload;
@@ -83,10 +92,17 @@ export async function verifyBrowser(chromium, origin) {
           projectMilestones: [],
         } });
       }
+      if (pathname === '/api/settings' && request.method() === 'PATCH') {
+        onboardingCompleted = request.postDataJSON().onboardingCompleted;
+        return route.fulfill({ json: { ...settings, onboardingCompleted } });
+      }
+      if (pathname === '/api/settings/reset' && request.method() === 'POST') {
+        return route.fulfill({ status: 500, json: { error: 'Reset failed in test fixture.' } });
+      }
       if (pathname === '/api/sidebar') hierarchyRequests++;
       const responses = {
         '/api/auth/session': { user },
-        '/api/settings': { theme: 'light', onboardingCompleted: true },
+        '/api/settings': { ...settings, onboardingCompleted },
         '/api/inbox': captures,
         '/api/sidebar': [area],
         '/api/tasks': [task],
@@ -106,6 +122,17 @@ export async function verifyBrowser(chromium, origin) {
     await page.route('**/api/**', mockApi);
 
     await page.goto(origin);
+    await page.getByRole('button', { name: 'Start Product Tour' }).click();
+    await page.getByText('Start in the Inbox', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByText('Start in the Inbox', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(onboardingCompleted, true);
+    await page.locator('#tour-settings-tab').click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Seed Default Data' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Reset failed in test fixture.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Seed Default Data' }).isEnabled(), true);
+    console.log('The product tour dismisses cleanly and a failed reset shows the error.');
     await page.getByRole('button', { name: 'Inbox', exact: true }).first().click();
     const promote = page.getByRole('button', { name: 'Promote', exact: true });
     await promote.nth(0).click();

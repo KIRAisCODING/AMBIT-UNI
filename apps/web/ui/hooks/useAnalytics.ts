@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AnalyticsResponse } from '../types';
 import { apiClient } from '../lib/apiClient';
 import { useQuerySubscriber } from '../context/QueryCoordinator';
@@ -8,24 +8,28 @@ export function useAnalytics(timeRange: string = '7days') {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const requestVersion = useRef(0);
   const fetchAnalytics = useCallback(async () => {
+    const version = ++requestVersion.current;
     try {
       setIsLoading(true);
       setError(null);
       const data = await apiClient.get<AnalyticsResponse>('/api/analytics', {
         params: { timeRange },
       });
-      setAnalyticsData(data);
-    } catch (err: any) {
-      console.error('Failed to load analytics:', err);
-      setError(err.message || 'Failed to load analytics');
+      if (version === requestVersion.current) setAnalyticsData(data);
+    } catch (error) {
+      if (version === requestVersion.current) {
+        console.error('Failed to load analytics:', error);
+        setError(error instanceof Error ? error.message : 'Failed to load analytics');
+      }
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
   }, [timeRange]);
 
   useEffect(() => {
-    fetchAnalytics();
+    void fetchAnalytics();
   }, [fetchAnalytics]);
 
   useQuerySubscriber('analytics', fetchAnalytics);

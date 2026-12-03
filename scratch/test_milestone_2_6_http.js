@@ -59,6 +59,7 @@ LIMIT_CONFIGS.read.limit = 10000;
 
 // Target route handlers
 const analyticsRoute = jiti(path.join(backendDir, 'app/api/analytics/route.ts'));
+const calendarRoute = jiti(path.join(backendDir, 'app/api/calendar/route.ts'));
 const resetRoute = jiti(path.join(backendDir, 'app/api/settings/reset/route.ts'));
 
 // Test state
@@ -322,6 +323,31 @@ async function run() {
       assert(data.activeProjects.length === 0, 'User B has 0 active projects');
       assert(data.unassignedCount === 0, 'User B has 0 unassigned items');
       assert(Object.keys(data.habitHeatmap).length === 0, 'User B has empty habit heatmap');
+    }
+
+    console.log('\n--- Calendar local date range and inherited hierarchy ---');
+    {
+      __setTestSession({ user: { id: userAId } });
+      const day = '2026-03-08';
+      const task = await prisma.task.create({
+        data: {
+          title: 'Early local deadline',
+          userId: userAId,
+          subProjectId: sub1.id,
+          dueDate: new Date('2026-03-07T19:00:00Z'),
+        },
+      });
+      const response = await calendarRoute.GET(new Request(
+        `http://localhost:3000/api/calendar?start=${day}&end=${day}&areaId=${areaWork.id}`,
+        { headers: { 'x-timezone': 'Asia/Kolkata' } },
+      ));
+      const calendar = await response.json();
+      assert(response.status === 200, 'Calendar accepts a single local calendar day');
+      const entry = calendar.tasks?.find((item) => item.id === task.id);
+      assert(entry?.areaId === areaWork.id && entry?.areaName === areaWork.name,
+        'Calendar includes the early local deadline and resolves its inherited Area');
+      assert(entry?.projectId === proj1.id && entry?.projectName === proj1.name,
+        'Calendar resolves the Project for a Subproject deadline');
     }
 
     // ====================================================

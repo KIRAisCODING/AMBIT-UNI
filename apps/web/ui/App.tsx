@@ -204,13 +204,8 @@ export default function App() {
   };
 
   // 7. Settings Operations
-  const handleResetData = () => {
-    resetData('seed');
-  };
-
-  const handleClearAll = () => {
-    resetData('clear');
-  };
+  const handleResetData = () => resetData('seed');
+  const handleClearAll = () => resetData('clear');
 
   const handleReorderTasks = (orderedIds: string[]) => {
     reorderTasks(orderedIds);

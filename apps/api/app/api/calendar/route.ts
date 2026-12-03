@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     let startParam = searchParams.get("start");
     let endParam = searchParams.get("end");
 
-    if (!startParam || !endParam) {
+    if (startParam === null && endParam === null) {
       // Default to 42-day calendar month grid view around today
       const [yearStr, monthStr] = todayStr.split("-");
       startParam = `${yearStr}-${monthStr}-01`;
@@ -97,12 +97,12 @@ export async function GET(req: Request) {
         },
         include: {
           area: { select: { id: true, name: true } },
-          project: { select: { id: true, name: true } },
+          project: { select: { id: true, name: true, area: { select: { id: true, name: true } } } },
           subProject: {
             select: {
               id: true,
               name: true,
-              project: { select: { id: true, name: true } },
+              project: { select: { id: true, name: true, area: { select: { id: true, name: true } } } },
             },
           },
         },
@@ -124,12 +124,12 @@ export async function GET(req: Request) {
         },
         include: {
           area: { select: { id: true, name: true } },
-          project: { select: { id: true, name: true } },
+          project: { select: { id: true, name: true, area: { select: { id: true, name: true } } } },
           subProject: {
             select: {
               id: true,
               name: true,
-              project: { select: { id: true, name: true } },
+              project: { select: { id: true, name: true, area: { select: { id: true, name: true } } } },
             },
           },
         },
@@ -145,6 +145,7 @@ export async function GET(req: Request) {
         where: {
           userId,
           date: { gte: startParam, lte: endParam },
+          habit: { archivedAt: null, ...(areaIdFilter ? { areaId: areaIdFilter } : {}) },
         },
         select: {
           id: true,
@@ -173,7 +174,7 @@ export async function GET(req: Request) {
         where: {
           userId,
           archivedAt: null,
-          targetDate: { gte: startUtc, lte: endUtc },
+          targetDate: { gte: toUtcStartOfDay(startParam), lte: toUtcEndOfDay(endParam) },
           ...(areaIdFilter ? { areaId: areaIdFilter } : {}),
           ...(projectIdFilter ? { id: projectIdFilter } : {}),
         },
@@ -189,11 +190,8 @@ export async function GET(req: Request) {
 
     // Map Tasks with resolved Area/Project names
     const mappedTasks = rangeTasks.map((task) => {
-      const areaName =
-        task.area?.name ||
-        task.project?.name ||
-        task.subProject?.project?.name ||
-        null;
+      const area = task.area ?? task.project?.area ?? task.subProject?.project.area;
+      const areaName = area?.name ?? null;
       const projectName =
         task.project?.name || task.subProject?.project?.name || null;
 
@@ -205,9 +203,9 @@ export async function GET(req: Request) {
         priority: task.priority,
         dueDate: task.dueDate ? task.dueDate.toISOString() : null,
         scheduledDate: task.scheduledDate || null,
-        areaId: task.areaId || null,
+        areaId: area?.id ?? null,
         areaName,
-        projectId: task.projectId || null,
+        projectId: task.projectId ?? task.subProject?.project.id ?? null,
         projectName,
         subProjectId: task.subProjectId || null,
         subProjectName: task.subProject?.name || null,
@@ -215,11 +213,8 @@ export async function GET(req: Request) {
     });
 
     const mappedUnscheduled = unscheduledTasks.map((task) => {
-      const areaName =
-        task.area?.name ||
-        task.project?.name ||
-        task.subProject?.project?.name ||
-        null;
+      const area = task.area ?? task.project?.area ?? task.subProject?.project.area;
+      const areaName = area?.name ?? null;
       const projectName =
         task.project?.name || task.subProject?.project?.name || null;
 
@@ -230,9 +225,9 @@ export async function GET(req: Request) {
         priority: task.priority,
         dueDate: task.dueDate ? task.dueDate.toISOString() : null,
         scheduledDate: null,
-        areaId: task.areaId || null,
+        areaId: area?.id ?? null,
         areaName,
-        projectId: task.projectId || null,
+        projectId: task.projectId ?? task.subProject?.project.id ?? null,
         projectName,
       };
     });
