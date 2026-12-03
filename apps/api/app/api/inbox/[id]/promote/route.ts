@@ -8,6 +8,10 @@ import {
   HabitFrequency,
 } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy, verifyHabitHierarchy } from "@/lib/verifyHierarchy";
+import {
+  parseWeekdaysInput,
+  serializeHabitDescription,
+} from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -389,6 +393,16 @@ export async function POST(
           ? HabitFrequency.WEEKLY
           : HabitFrequency.DAILY;
 
+      // Optional selected weekdays (WEEKLY only). Reject malformed sets before
+      // the capture claim transaction so promotion state is never affected.
+      const weekdayInput = parseWeekdaysInput(body.weekdays);
+      if (weekdayInput.error) {
+        return NextResponse.json({ error: weekdayInput.error }, { status: 400 });
+      }
+      const weekdays = frequency === HabitFrequency.WEEKLY ? weekdayInput.weekdays : null;
+      const description = typeof body.description === "string" ? body.description : null;
+      const storedDescription = serializeHabitDescription(description, weekdays);
+
       let targetDaysPerWeek: number | null = null;
       if (frequency === HabitFrequency.WEEKLY) {
         targetDaysPerWeek =
@@ -397,6 +411,9 @@ export async function POST(
           body.targetDaysPerWeek <= 7
             ? Math.floor(body.targetDaysPerWeek)
             : 3;
+        if (weekdays && weekdays.length > 0) {
+          targetDaysPerWeek = weekdays.length;
+        }
       }
 
       // Atomic Transaction: Concurrency-Safe Status Claim & Habit Creation
@@ -421,7 +438,7 @@ export async function POST(
             data: {
               userId,
               name,
-              description: body.description || null,
+              description: storedDescription,
               frequency,
               targetDaysPerWeek,
               areaId: body.areaId || null,

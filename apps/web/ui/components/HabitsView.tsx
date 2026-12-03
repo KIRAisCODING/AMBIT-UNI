@@ -6,12 +6,22 @@ import { Habit, AreaHierarchy } from '../types';
 
 interface HabitsViewProps {
   habits: Habit[];
-  onAddHabit: (name: string, frequency: 'daily' | 'weekly', project?: string, area?: string, subProject?: string) => void;
+  onAddHabit: (name: string, frequency: 'daily' | 'weekly', project?: string, area?: string, subProject?: string, weekdays?: number[] | null) => void;
   onToggleHabitDay: (id: string, dateStr: string) => void;
   onDeleteHabit: (id: string) => void;
-  onUpdateHabit: (id: string, updates: Partial<Habit>) => void;
+  onUpdateHabit: (id: string, updates: Partial<Habit>) => Promise<Habit>;
   hierarchy: AreaHierarchy[];
 }
+
+const WEEKDAY_OPTIONS: { value: number; short: string; label: string }[] = [
+  { value: 1, short: 'M', label: 'Monday' },
+  { value: 2, short: 'T', label: 'Tuesday' },
+  { value: 3, short: 'W', label: 'Wednesday' },
+  { value: 4, short: 'T', label: 'Thursday' },
+  { value: 5, short: 'F', label: 'Friday' },
+  { value: 6, short: 'S', label: 'Saturday' },
+  { value: 7, short: 'S', label: 'Sunday' },
+];
 
 const safeConfirm = (message: string): boolean => {
   try {
@@ -46,6 +56,15 @@ export default function HabitsView({
   const [newHabitName, setNewHabitName] = useState('');
   const [frequency, setFrequency] = useState<'daily' | 'weekly'>('daily');
   const [newHabitNotes, setNewHabitNotes] = useState('');
+  const [newHabitWeekdays, setNewHabitWeekdays] = useState<number[]>([]);
+  const [editWeekdays, setEditWeekdays] = useState<number[]>([]);
+  const [savingWeekdays, setSavingWeekdays] = useState(false);
+  const [weekdayError, setWeekdayError] = useState('');
+
+  const toggleWeekdayValue = (list: number[], value: number): number[] =>
+    list.includes(value)
+      ? list.filter((d) => d !== value)
+      : [...list, value].sort((a, b) => a - b);
 
   // Selected habit for details side panel
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
@@ -61,6 +80,16 @@ export default function HabitsView({
       }
     }
   }, [habits]);
+
+  // Prepopulate the edit panel's weekday selection from the habit.
+  useEffect(() => {
+    if (selectedHabit) {
+      setEditWeekdays(
+        Array.isArray(selectedHabit.weekdays) ? [...selectedHabit.weekdays] : []
+      );
+      setWeekdayError('');
+    }
+  }, [selectedHabit?.id, selectedHabit?.weekdays?.join(',')]);
 
   // Generate last 7 days for weekly matrix
   const getLast7Days = () => {
@@ -87,6 +116,7 @@ export default function HabitsView({
     setNewHabitName('');
     setNewHabitNotes('');
     setFrequency('daily');
+    setNewHabitWeekdays([]);
     setShowAddForm(true);
   };
 
@@ -99,7 +129,10 @@ export default function HabitsView({
       frequency, 
       undefined, 
       selectedAreaId || undefined, 
-      undefined
+      undefined,
+      frequency === 'weekly' && newHabitWeekdays.length > 0
+        ? [...newHabitWeekdays].sort((a, b) => a - b)
+        : undefined
     );
 
     setShowAddForm(false);
@@ -611,6 +644,62 @@ export default function HabitsView({
                 })()}
               </div>
 
+              {/* Selected weekdays (WEEKLY only) */}
+              {String(selectedHabit.frequency).toUpperCase() === 'WEEKLY' && (
+                <div className="mb-6">
+                  <span className="text-[10px] font-bold text-textSecondary uppercase tracking-wider block mb-2">
+                    Scheduled Days
+                  </span>
+                  <div className="flex gap-1.5" role="group" aria-label="Selected weekdays">
+                    {WEEKDAY_OPTIONS.map((day) => {
+                      const active = editWeekdays.includes(day.value);
+                      return (
+                        <button
+                          key={day.value}
+                          type="button"
+                          aria-pressed={active}
+                          aria-label={day.label}
+                          title={day.label}
+                          disabled={savingWeekdays}
+                          onClick={() => setEditWeekdays((days) => toggleWeekdayValue(days, day.value))}
+                          className={`flex-1 h-9 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                            active
+                              ? 'bg-pill-active text-pill-active-text border-pill-active shadow-sm'
+                              : 'bg-surfaceSecondary text-textSecondary border-border hover:text-textPrimary'
+                          }`}
+                        >
+                          {day.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="block text-[10px] text-textSecondary mt-1.5">
+                    {editWeekdays.length > 0
+                      ? 'This habit is due only on the selected days.'
+                      : 'No selected days: flexible weekly habit.'}
+                  </span>
+                  {weekdayError && <p role="alert" className="mt-2 text-xs text-red-600">{weekdayError}</p>}
+                  <button
+                    type="button"
+                    disabled={savingWeekdays || editWeekdays.join(',') === (selectedHabit.weekdays ?? []).join(',')}
+                    onClick={async () => {
+                      setSavingWeekdays(true);
+                      setWeekdayError('');
+                      try {
+                        await onUpdateHabit(selectedHabit.id, { weekdays: editWeekdays.length ? editWeekdays : null });
+                      } catch (error) {
+                        setWeekdayError(error instanceof Error ? error.message : 'Could not save the schedule.');
+                      } finally {
+                        setSavingWeekdays(false);
+                      }
+                    }}
+                    className="mt-2 rounded-lg bg-pill px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                  >
+                    Save schedule
+                  </button>
+                </div>
+              )}
+
               {/* Notes Area (Editable) */}
               <div className="mb-6">
                 <span className="text-[10px] font-bold text-textSecondary uppercase tracking-wider block mb-2">Routine Notes & Cues</span>
@@ -731,6 +820,43 @@ export default function HabitsView({
                   </button>
                 </div>
               </div>
+
+              {frequency === 'weekly' && (
+                <div>
+                  <label className="block text-[10px] font-bold text-textSecondary uppercase tracking-wider mb-1.5">
+                    Selected Days (Optional)
+                  </label>
+                  <div className="flex gap-1.5" role="group" aria-label="Selected weekdays">
+                    {WEEKDAY_OPTIONS.map((day) => {
+                      const active = newHabitWeekdays.includes(day.value);
+                      return (
+                        <button
+                          key={day.value}
+                          type="button"
+                          aria-pressed={active}
+                          aria-label={day.label}
+                          title={day.label}
+                          onClick={() =>
+                            setNewHabitWeekdays((prev) =>
+                              toggleWeekdayValue(prev, day.value)
+                            )
+                          }
+                          className={`flex-1 h-9 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                            active
+                              ? 'bg-pill-active text-pill-active-text border-pill-active shadow-sm'
+                              : 'bg-surfaceSecondary text-textSecondary border-border hover:text-textPrimary'
+                          }`}
+                        >
+                          {day.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="block text-[10px] text-textSecondary mt-1.5">
+                    Leave all unselected for a flexible weekly habit.
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2 justify-end pt-6 mt-4 border-t border-border">

@@ -23,6 +23,16 @@ function resolveIntendedTarget(value?: string | null): 'TASK' | 'NOTE' | 'HABIT'
   return 'TASK';
 }
 
+const WEEKDAY_OPTIONS: { value: number; short: string; label: string }[] = [
+  { value: 1, short: 'M', label: 'Monday' },
+  { value: 2, short: 'T', label: 'Tuesday' },
+  { value: 3, short: 'W', label: 'Wednesday' },
+  { value: 4, short: 'T', label: 'Thursday' },
+  { value: 5, short: 'F', label: 'Friday' },
+  { value: 6, short: 'S', label: 'Saturday' },
+  { value: 7, short: 'S', label: 'Sunday' },
+];
+
 export default function PromoteCaptureModal({
   capture,
   hierarchy = [],
@@ -54,6 +64,7 @@ export default function PromoteCaptureModal({
   // Habit specific
   const [frequency, setFrequency] = useState<'DAILY' | 'WEEKLY'>('DAILY');
   const [targetDaysPerWeek, setTargetDaysPerWeek] = useState<number>(5);
+  const [weekdays, setWeekdays] = useState<number[]>([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +132,10 @@ export default function PromoteCaptureModal({
         options.title = title.trim() || 'Untitled Habit';
         options.frequency = frequency;
         options.targetDaysPerWeek = frequency === 'WEEKLY' ? targetDaysPerWeek : null;
+        options.weekdays =
+          frequency === 'WEEKLY' && weekdays.length > 0
+            ? [...weekdays].sort((a, b) => a - b)
+            : null;
       }
 
       await onPromote(capture.id, options);
@@ -337,6 +352,45 @@ export default function PromoteCaptureModal({
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {targetType === 'HABIT' && frequency === 'WEEKLY' && (
+            <div>
+              <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                SELECTED DAYS (OPTIONAL)
+              </label>
+              <div className="flex gap-1.5" role="group" aria-label="Selected weekdays">
+                {WEEKDAY_OPTIONS.map((day) => {
+                  const active = weekdays.includes(day.value);
+                  return (
+                    <button
+                      key={day.value}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={day.label}
+                      title={day.label}
+                      onClick={() =>
+                        setWeekdays((prev) =>
+                          prev.includes(day.value)
+                            ? prev.filter((d) => d !== day.value)
+                            : [...prev, day.value].sort((a, b) => a - b)
+                        )
+                      }
+                      className={`flex-1 h-9 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-accent/10 border-accent text-accent shadow-sm'
+                          : 'bg-surfaceSecondary border-border text-textSecondary hover:text-textPrimary'
+                      }`}
+                    >
+                      {day.short}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="block text-[10px] text-textSecondary mt-1.5">
+                Leave all unselected for a flexible weekly habit.
+              </span>
             </div>
           )}
 

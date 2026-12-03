@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus, ProjectStatus } from "@prisma/client";
+import { TaskStatus, ProjectStatus, HabitFrequency } from "@prisma/client";
 import {
   getUserLocalToday,
   addDaysToDateOnly,
@@ -8,6 +8,7 @@ import {
   toUtcEndOfDay,
 } from "@/lib/dateUtils";
 import { mapHabitToResponse } from "@/lib/habitUtils";
+import { isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -312,19 +313,34 @@ export async function GET(req: Request) {
     });
 
     // 5. Habits Snapshot
-    const habitsSnapshot = habits.map((h: any) => {
-      const mapped = mapHabitToResponse(h, { timeZone, todayStr });
-      return {
-        id: h.id,
-        name: h.name,
+    // Selected-weekday habits only appear on their scheduled weekdays (and not
+    // before their start date), so off days are not shown as unchecked tasks.
+    const habitsSnapshot = habits
+      .map((h) => mapHabitToResponse(h, { timeZone, todayStr }))
+      .filter((mapped) => {
+        if (
+          mapped.frequency !== HabitFrequency.WEEKLY ||
+          !Array.isArray(mapped.weekdays) ||
+          mapped.weekdays.length === 0
+        ) {
+          return true;
+        }
+        if (mapped.startDate && toLocalYmd(new Date(mapped.startDate)) > todayStr) {
+          return false;
+        }
+        return isHabitScheduledOnDate(mapped.weekdays, todayStr);
+      })
+      .map((mapped) => ({
+        id: mapped.id,
+        name: mapped.name,
         streak: mapped.currentStreak,
         currentStreak: mapped.currentStreak,
         completedToday: mapped.completedToday,
-        frequency: h.frequency,
-        targetDaysPerWeek: h.targetDaysPerWeek,
+        frequency: mapped.frequency,
+        targetDaysPerWeek: mapped.targetDaysPerWeek,
+        weekdays: mapped.weekdays,
         weeklyProgress: mapped.weeklyProgress,
-      };
-    });
+      }));
 
     // 6. Active Projects with Progress Formula
     const activeProjectSummaries = activeProjects.map((proj: any) => {

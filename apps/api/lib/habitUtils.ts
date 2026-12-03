@@ -3,13 +3,16 @@
  * Architecture Decisions 01 & 09
  */
 
-import { HabitFrequency } from "@prisma/client";
+import { HabitFrequency, type Area, type Habit, type HabitLog } from "@prisma/client";
 import {
   getUserLocalToday,
   addDaysToDateOnly,
   isValidDateOnly,
   parseISODateOnly,
 } from "./dateUtils";
+import {
+  parseHabitDescription,
+} from "./habitSchedule";
 
 export interface IsoWeekBounds {
   monday: string; // YYYY-MM-DD
@@ -228,10 +231,97 @@ export function calculateWeeklyStreak(
 }
 
 /**
+ * Calculates weekly progress and streaks for a WEEKLY habit that has selected
+ * weekdays (e.g. Mon/Wed/Fri) instead of a generic N-days-per-week target.
+ *
+ * A week is successful only when every scheduled weekday in that week has a
+ * log. Logs on non-scheduled (rest) days are ignored for adherence and can
+ * never substitute for a missed scheduled day. Streak units remain weeks, and
+ * the response shape is identical to calculateWeeklyStreak.
+ */
+export function calculateScheduledWeeklyStreak(
+  completedDates: string[],
+  todayStr: string,
+  weekdays: number[],
+  startDateStr?: string | null,
+  targetDaysPerWeek?: number | null
+): WeeklyStreakResult {
+  const schedule = Array.from(new Set(weekdays.filter((d) => d >= 1 && d <= 7))).sort(
+    (a, b) => a - b
+  );
+
+  // Defensive fallback: no schedule means ordinary WEEKLY semantics.
+  if (schedule.length === 0) {
+    return calculateWeeklyStreak(completedDates, todayStr, targetDaysPerWeek || 3, startDateStr);
+  }
+
+  const datesSet = new Set<string>();
+  for (const d of completedDates) {
+    if (isValidDateOnly(d) && d <= todayStr && (!startDateStr || d >= startDateStr)) {
+      datesSet.add(d);
+    }
+  }
+
+  const scheduledDatesForWeek = (monday: string) => schedule
+    .map((day) => addDaysToDateOnly(monday, day - 1))
+    .filter((date) => !startDateStr || date >= startDateStr);
+  const isWeekSuccessful = (monday: string) => {
+    const dates = scheduledDatesForWeek(monday);
+    return dates.length > 0 && dates.every((date) => datesSet.has(date));
+  };
+  const { monday: currentWeekMonday, sunday: currentWeekSunday } = getIsoWeekBounds(todayStr);
+  const currentScheduled = scheduledDatesForWeek(currentWeekMonday);
+  const completedCurrentScheduled = currentScheduled.filter((date) => datesSet.has(date));
+  const missedScheduledDay = currentScheduled.some((date) => date < todayStr && !datesSet.has(date));
+  const bonusDays = [...datesSet].filter((date) =>
+    date >= currentWeekMonday && !currentScheduled.includes(date)
+  ).length;
+  const target = currentScheduled.length || schedule.length;
+  const targetMet = currentScheduled.length > 0 && completedCurrentScheduled.length === target;
+
+  const weeklyProgress: WeeklyProgress = {
+    completed: completedCurrentScheduled.length,
+    target,
+    targetMet,
+    bonusDays,
+    currentWeekMonday,
+    currentWeekSunday,
+  };
+
+  const loggedWeeks = new Set([...datesSet].map((date) => getIsoWeekBounds(date).monday));
+  const successfulWeeks = [...loggedWeeks].filter(isWeekSuccessful).sort();
+  const successful = new Set(successfulWeeks);
+  let currentStreak = 0;
+  if (!missedScheduledDay) {
+    let monday = targetMet ? currentWeekMonday : addDaysToDateOnly(currentWeekMonday, -7);
+    while (successful.has(monday)) {
+      currentStreak++;
+      monday = addDaysToDateOnly(monday, -7);
+    }
+  }
+
+  let longestStreak = 0;
+  let run = 0;
+  let previous: string | undefined;
+  for (const monday of successfulWeeks) {
+    run = previous && addDaysToDateOnly(previous, 7) === monday ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
+    previous = monday;
+  }
+
+  return {
+    completedToday: datesSet.has(todayStr),
+    currentStreak,
+    longestStreak,
+    weeklyProgress,
+  };
+}
+
+/**
  * Maps a Prisma Habit model (with included logs and area) to the standard API response JSON.
  */
 export function mapHabitToResponse(
-  habit: any,
+  habit: Habit & { logs?: Pick<HabitLog, "date">[]; area?: Pick<Area, "name"> | null },
   options?: { timeZone?: string; todayStr?: string }
 ) {
   const timeZone = options?.timeZone || "UTC";
@@ -239,20 +329,27 @@ export function mapHabitToResponse(
 
   // Extract completed dates from logs
   const logs = Array.isArray(habit.logs) ? habit.logs : [];
-  const completedDates = logs.map((log: any) => log.date);
+  const completedDates = logs.map((log) => log.date);
 
   // startDate string in user's calendar date
   let startDateStr: string | null = null;
   if (habit.startDate) {
     try {
-      startDateStr = habit.startDate.toISOString().split("T")[0];
+      startDateStr = getUserLocalToday(timeZone, habit.startDate);
     } catch {
       startDateStr = null;
     }
   }
 
   const isWeekly = habit.frequency === HabitFrequency.WEEKLY;
-  const targetDaysPerWeek = habit.targetDaysPerWeek || 3;
+  const parsedDescription = parseHabitDescription(habit.description);
+  const weekdays =
+    isWeekly && Array.isArray(parsedDescription.weekdays) && parsedDescription.weekdays.length > 0
+      ? parsedDescription.weekdays
+      : null;
+  const targetDaysPerWeek = isWeekly
+    ? habit.targetDaysPerWeek || (weekdays ? weekdays.length : 3)
+    : 3;
 
   let completedToday = false;
   let currentStreak = 0;
@@ -260,12 +357,20 @@ export function mapHabitToResponse(
   let weeklyProgress: WeeklyProgress | null = null;
 
   if (isWeekly) {
-    const weeklyResult = calculateWeeklyStreak(
-      completedDates,
-      todayStr,
-      targetDaysPerWeek,
-      startDateStr
-    );
+    const weeklyResult = weekdays
+      ? calculateScheduledWeeklyStreak(
+          completedDates,
+          todayStr,
+          weekdays,
+          startDateStr,
+          targetDaysPerWeek
+        )
+      : calculateWeeklyStreak(
+          completedDates,
+          todayStr,
+          targetDaysPerWeek,
+          startDateStr
+        );
     completedToday = weeklyResult.completedToday;
     currentStreak = weeklyResult.currentStreak;
     longestStreak = weeklyResult.longestStreak;
@@ -298,7 +403,8 @@ export function mapHabitToResponse(
   return {
     id: habit.id,
     name: habit.name,
-    description: habit.description || null,
+    description: parsedDescription.description,
+    weekdays,
     frequency: habit.frequency,
     targetDaysPerWeek: isWeekly ? targetDaysPerWeek : null,
     startDate: habit.startDate ? habit.startDate.toISOString() : null,
@@ -310,7 +416,7 @@ export function mapHabitToResponse(
     streak: currentStreak, // Backward compatibility alias
     currentStreak,
     longestStreak,
-    notes: habit.description || null, // Backward compatibility alias
+    notes: parsedDescription.description, // Backward compatibility alias
     weeklyProgress,
     completedDays: completedDates.sort(), // for backward-compatible calendar matrix widgets
     createdAt: habit.createdAt.toISOString(),

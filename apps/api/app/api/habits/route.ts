@@ -2,6 +2,10 @@ import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { HabitFrequency } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
+import {
+  parseWeekdaysInput,
+  serializeHabitDescription,
+} from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime, toUtcStartOfDay } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -118,6 +122,15 @@ export async function POST(req: Request) {
     }
     const frequency = rawFreq as HabitFrequency;
 
+    // Selected weekdays (optional, WEEKLY only). Malformed input is rejected
+    // before any record is written.
+    const weekdayInput = parseWeekdaysInput(body.weekdays);
+    if (weekdayInput.error) {
+      return NextResponse.json({ error: weekdayInput.error }, { status: 400 });
+    }
+    const weekdays = frequency === HabitFrequency.WEEKLY ? weekdayInput.weekdays : null;
+    const storedDescription = serializeHabitDescription(description, weekdays);
+
     // Validate TargetDaysPerWeek
     let targetDaysPerWeek: number | null = null;
     if (frequency === HabitFrequency.WEEKLY) {
@@ -132,6 +145,10 @@ export async function POST(req: Request) {
         targetDaysPerWeek = parsed;
       } else {
         targetDaysPerWeek = 3; // Default 3 days/week
+      }
+      // Selection defines exactly which days are due.
+      if (weekdays && weekdays.length > 0) {
+        targetDaysPerWeek = weekdays.length;
       }
     }
 
@@ -188,7 +205,7 @@ export async function POST(req: Request) {
       data: {
         userId,
         name: body.name.trim(),
-        description,
+        description: storedDescription,
         frequency,
         targetDaysPerWeek,
         startDate,

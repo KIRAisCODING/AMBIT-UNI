@@ -59,6 +59,9 @@ export async function POST(
       },
     });
 
+    if (!refreshedHabit) {
+      return NextResponse.json({ error: "Habit not found" }, { status: 404 });
+    }
     return NextResponse.json({
       ...mapHabitToResponse(refreshedHabit, { timeZone }),
       action: "undone",

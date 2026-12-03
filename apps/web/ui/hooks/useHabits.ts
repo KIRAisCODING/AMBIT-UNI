@@ -7,6 +7,7 @@ export interface CreateHabitInput {
   name: string;
   frequency?: 'daily' | 'weekly' | 'DAILY' | 'WEEKLY';
   targetDaysPerWeek?: number | null;
+  weekdays?: number[] | null;
   areaId?: string | null;
   notes?: string;
   // Legacy signature parameters for backwards compatibility
@@ -46,11 +47,13 @@ export function useHabits(filterParams?: { areaId?: string }) {
     frequencyArg?: 'daily' | 'weekly' | 'DAILY' | 'WEEKLY',
     _project?: string,
     area?: string,
-    _subProject?: string
+    _subProject?: string,
+    weekdaysArg?: number[] | null
   ): Promise<Habit> => {
     let name = '';
     let frequency: 'DAILY' | 'WEEKLY' = 'DAILY';
     let targetDaysPerWeek: number | null = null;
+    let weekdays: number[] | null = null;
     let areaId: string | null = null;
     let notes: string | undefined = undefined;
 
@@ -59,6 +62,7 @@ export function useHabits(filterParams?: { areaId?: string }) {
       if (frequencyArg) {
         frequency = frequencyArg.toUpperCase() as 'DAILY' | 'WEEKLY';
       }
+      weekdays = weekdaysArg ?? null;
       // Note: project and subproject are intentionally ignored per Architecture Decision 01 & 06
       if (area) {
         // If area looks like a cuid/uuid or name, pass as areaId / area
@@ -68,6 +72,7 @@ export function useHabits(filterParams?: { areaId?: string }) {
       name = nameOrInput.name.trim();
       frequency = (nameOrInput.frequency || 'DAILY').toUpperCase() as 'DAILY' | 'WEEKLY';
       targetDaysPerWeek = nameOrInput.targetDaysPerWeek || null;
+      weekdays = nameOrInput.weekdays ?? null;
       areaId = nameOrInput.areaId || (nameOrInput.area ? nameOrInput.area : null);
       notes = nameOrInput.notes;
     }
@@ -76,6 +81,7 @@ export function useHabits(filterParams?: { areaId?: string }) {
       name,
       frequency,
       targetDaysPerWeek,
+      weekdays: frequency === 'WEEKLY' ? weekdays : null,
       notes,
     };
     if (areaId) {
@@ -151,6 +157,9 @@ export function useHabits(filterParams?: { areaId?: string }) {
     if (updates.description !== undefined) payload.description = updates.description;
     if (updates.frequency !== undefined) payload.frequency = String(updates.frequency).toUpperCase();
     if (updates.targetDaysPerWeek !== undefined) payload.targetDaysPerWeek = updates.targetDaysPerWeek;
+    if (updates.weekdays !== undefined) {
+      payload.weekdays = String(updates.frequency || '').toUpperCase() === 'DAILY' ? null : updates.weekdays;
+    }
     if (updates.areaId !== undefined) payload.areaId = updates.areaId;
     if (updates.notes !== undefined) payload.notes = updates.notes;
 
@@ -193,6 +202,7 @@ function mapBackendHabitToFrontend(habit: any): Habit {
     name: habit.name,
     description: habit.description || undefined,
     frequency: habit.frequency || 'DAILY',
+    weekdays: Array.isArray(habit.weekdays) ? habit.weekdays : null,
     streak: habit.streak || habit.currentStreak || 0,
     currentStreak: habit.currentStreak || habit.streak || 0,
     longestStreak: habit.longestStreak || 0,

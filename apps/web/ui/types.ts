@@ -108,6 +108,7 @@ export interface Habit {
   name: string;
   description?: string | null;
   frequency: 'daily' | 'weekly' | 'DAILY' | 'WEEKLY';
+  weekdays?: number[] | null; // Selected ISO weekdays 1=Mon..7=Sun (WEEKLY only)
   streak: number;
   currentStreak?: number;
   longestStreak?: number;
@@ -211,6 +212,7 @@ export interface HabitSnapshotItem {
   completedToday: boolean;
   frequency: 'DAILY' | 'WEEKLY' | 'daily' | 'weekly';
   targetDaysPerWeek?: number | null;
+  weekdays?: number[] | null;
   weeklyProgress?: {
     completed: number;
     target: number;

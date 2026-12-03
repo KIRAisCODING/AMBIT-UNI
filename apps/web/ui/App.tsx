@@ -185,13 +185,14 @@ export default function App() {
     frequency: 'daily' | 'weekly',
     project?: string,
     area?: string,
-    subProject?: string
+    subProject?: string,
+    weekdays?: number[] | null
   ) => {
-    addHabit(name, frequency, project, area, subProject);
+    addHabit(name, frequency, project, area, subProject, weekdays);
   };
 
   const handleUpdateHabit = (id: string, updates: Partial<Habit>) => {
-    updateHabit(id, updates);
+    return updateHabit(id, updates);
   };
 
   const handleToggleHabitDay = (id: string, dateStr: string) => {

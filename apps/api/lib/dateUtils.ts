@@ -62,10 +62,10 @@ export function parseISODateOnly(dateStr: string): string {
 }
 
 /**
- * Returns the current date formatted as YYYY-MM-DD in the specified user timezone.
+ * Returns a date formatted as YYYY-MM-DD in the specified user timezone.
  * Falls back to "UTC" if timezone is missing or invalid.
  */
-export function getUserLocalToday(timeZone: string = "UTC"): string {
+export function getUserLocalToday(timeZone: string = "UTC", date = new Date()): string {
   try {
     const formatter = new Intl.DateTimeFormat("en-CA", {
       timeZone,
@@ -73,7 +73,7 @@ export function getUserLocalToday(timeZone: string = "UTC"): string {
       month: "2-digit",
       day: "2-digit",
     });
-    return formatter.format(new Date());
+    return formatter.format(date);
   } catch {
     // If timezone string is invalid, fall back to UTC
     const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -82,7 +82,7 @@ export function getUserLocalToday(timeZone: string = "UTC"): string {
       month: "2-digit",
       day: "2-digit",
     });
-    return formatter.format(new Date());
+    return formatter.format(date);
   }
 }
 
