@@ -3,6 +3,20 @@
  * Architecture Decisions 01 & 08
  */
 
+import type { Prisma } from "@prisma/client";
+
+/**
+ * Note record with the hierarchy and tag relations used by API responses.
+ */
+export type NoteWithResponseRelations = Prisma.NoteGetPayload<{
+  include: {
+    area: true;
+    project: { include: { area: true } };
+    subProject: { include: { project: { include: { area: true } } } };
+    tags: true;
+  };
+}>;
+
 /**
  * Derives a human-friendly display title from note title and markdown content.
  * - Returns explicit title if non-empty.
@@ -55,7 +69,7 @@ function sanitizeTitle(raw: string): string {
  * Maps a Prisma Note record to standard API response JSON.
  * Resolves inherited hierarchy names and includes both explicit and derived display title.
  */
-export function mapNoteToResponse(note: any) {
+export function mapNoteToResponse(note: NoteWithResponseRelations) {
   const displayTitle = deriveNoteDisplayTitle(note.title, note.content);
 
   const areaName =
@@ -77,7 +91,7 @@ export function mapNoteToResponse(note: any) {
   const effectiveSubProjectId = note.subProjectId || null;
 
   const tags = Array.isArray(note.tags)
-    ? note.tags.map((t: any) => ({
+    ? note.tags.map((t) => ({
         id: t.id,
         name: t.name,
         color: t.color || null,
@@ -100,7 +114,7 @@ export function mapNoteToResponse(note: any) {
     project: projectName,
     subProject: subProjectName,
     tags,
-    tagNames: tags.map((t: any) => t.name),
+    tagNames: tags.map((t) => t.name),
     createdAt: note.createdAt.toISOString(),
     updatedAt: note.updatedAt.toISOString(),
   };

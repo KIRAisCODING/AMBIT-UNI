@@ -388,7 +388,7 @@ export async function POST(req: Request) {
           ? "Database reset and seeded successfully"
           : "Database cleared successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Settings reset error:", error);
     return NextResponse.json(
       { error: "An unexpected error occurred while resetting settings data." },

@@ -1,5 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { deleteArea } from "@/lib/deleteHierarchy";
 import { NextResponse } from "next/server";
 
@@ -78,7 +79,7 @@ export async function PATCH(
   }
 
   const body = await req.json().catch(() => ({}));
-  const updateData: any = {};
+  const updateData: Prisma.AreaUpdateInput = {};
 
   if (body.name !== undefined) {
     const rawName = String(body.name).trim();

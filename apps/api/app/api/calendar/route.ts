@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus } from "@prisma/client";
+import { TaskStatus, Prisma } from "@prisma/client";
 import {
   isValidDateOnly,
   getUserLocalToday,
@@ -57,7 +57,7 @@ export async function GET(req: Request) {
     const projectIdFilter = searchParams.get("projectId");
 
     // Hierarchy filter builder
-    const hierarchyWhere: any = {};
+    const hierarchyWhere: Prisma.TaskWhereInput = {};
     if (projectIdFilter) {
       hierarchyWhere.OR = [
         { projectId: projectIdFilter },
@@ -238,7 +238,7 @@ export async function GET(req: Request) {
     });
 
     // Map Habits using dynamic streak calculation
-    const mappedHabits = activeHabits.map((h: any) => {
+    const mappedHabits = activeHabits.map((h) => {
       const resp = mapHabitToResponse(h, { timeZone, todayStr });
       return {
         id: h.id,
@@ -277,7 +277,9 @@ export async function GET(req: Request) {
       habits: mappedHabits,
       projectMilestones: mappedMilestones,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

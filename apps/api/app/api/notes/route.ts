@@ -1,5 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import { mapNoteToResponse } from "@/lib/noteUtils";
 import { NextResponse } from "next/server";
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     const tag = searchParams.get("tag");
     const q = searchParams.get("q");
 
-    const where: any = {
+    const where: Prisma.NoteWhereInput = {
       userId,
     };
 
@@ -106,8 +107,10 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json(notes.map(mapNoteToResponse));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -166,7 +169,10 @@ export async function POST(req: Request) {
     // Tag handling
     const tagNames: string[] = Array.isArray(body.tags)
       ? body.tags
-          .filter((t: any) => typeof t === "string" && t.trim())
+          .filter(
+            (t: unknown): t is string =>
+              typeof t === "string" && t.trim().length > 0
+          )
           .map((t: string) => t.trim().toLowerCase())
       : [];
 
@@ -207,7 +213,9 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json(mapNoteToResponse(note), { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

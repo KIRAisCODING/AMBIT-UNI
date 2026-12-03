@@ -1,7 +1,7 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { deleteProject, ProjectDeletePolicy } from "@/lib/deleteHierarchy";
-import { ProjectStatus, TaskStatus } from "@prisma/client";
+import { ProjectStatus, TaskStatus, Prisma } from "@prisma/client";
 import { parseISODateTime } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -137,7 +137,7 @@ export async function PATCH(
   }
 
   const body = await req.json().catch(() => ({}));
-  const updateData: any = {};
+  const updateData: Prisma.ProjectUncheckedUpdateInput = {};
 
   // 1. Name
   if (body.name !== undefined) {
@@ -212,9 +212,13 @@ export async function PATCH(
     } else {
       try {
         updateData.targetDate = parseISODateTime(body.targetDate);
-      } catch (err: any) {
+      } catch (err) {
         return NextResponse.json(
-          { error: `Invalid targetDate: ${err.message}` },
+          {
+            error: `Invalid targetDate: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          },
           { status: 400 }
         );
       }

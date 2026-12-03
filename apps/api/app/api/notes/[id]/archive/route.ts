@@ -40,8 +40,10 @@ export async function POST(
       archivedAt: updated.archivedAt?.toISOString(),
       note: mapNoteToResponse(updated),
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

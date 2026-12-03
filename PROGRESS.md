@@ -8,6 +8,7 @@
 | Foundation hierarchy | Verified | workspace-visibility | local-8c153dc4361aba7964b142979a4a78ba14d3966e958f6d956f192dc7d680c362 | Chromium opened a child Project through its Area canvas and exercised touch actions at 390px and 820px. |
 | Foundation hierarchy | Verified | entity-workflows | local-3ca6b4b0d7d42f4563f0702759cd23a6c6919b8dc797df61b2f9d47e867cdecb | Chromium verified Task status and priority edits, independent date clearing, preservation of Project placement, and focus-driven hierarchy refresh. Web TypeScript passed. |
 | Foundation habits | In progress | operational-views | local-b50a1ea577675aa0a82f75e35793acd92f5adca734547d6879f41563caf0cee0 | Chromium red/green verified that the month request covers Monday through Sunday padding and week navigation fetches the next seven-day range. Dashboard/date baseline passed 65/65. Web TypeScript passed. |
+| Foundation API quality | Verified | api-lint-core | local-e530f5dfae2ab3c899c5266d89ecbe0db52e05b03a3e2b8d2be0a62378d4cdd7 | Isolated source snapshot passed scoped ESLint with zero errors, API TypeScript, and the PostgreSQL hierarchy, dates and API/settings regressions. |
 
 FORCE planning checkpoint validated in draft state against approved specification f2f6ac703c691863e7f7a93f9b74d25c6213e80f5e9d575f420c07815ecd35b5. Reviewed the current workspace layout against migration commit bc186a6 and approval commit f0f4707. The ordered foundation phases are recorded in the plan. Implementation and verification have not started.
 
