@@ -211,7 +211,7 @@ export function useTasks(filterParams?: { areaId?: string; projectId?: string; s
   };
 }
 
-function normalizeTask(raw: any): Task & { content: string; completed: boolean; assignment: 'now' | 'later' } {
+function normalizeTask(raw: any): Task & { content: string; type: 'Task'; completed: boolean; assignment: 'now' | 'later' } {
   const isCompleted = raw.status === 'COMPLETED' || Boolean(raw.completed);
   const title = raw.title || raw.content || 'Untitled Task';
   
@@ -219,6 +219,7 @@ function normalizeTask(raw: any): Task & { content: string; completed: boolean; 
     id: raw.id,
     title,
     content: title, // Backward compatibility for legacy BrainItem references
+    type: 'Task',
     description: raw.description || null,
     status: raw.status || (isCompleted ? 'COMPLETED' : 'TODO'),
     completed: isCompleted, // Backward compatibility

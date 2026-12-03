@@ -187,7 +187,7 @@ export default function Sidebar({
 
   const handleDeleteArea = async (e: React.MouseEvent, areaName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the Area "${areaName}" and all its subfolders?`)) return;
+    if (!safeConfirm(`Delete the Area "${areaName}"? Only empty Areas can be deleted.`)) return;
 
     const updated = hierarchy.filter(a => a.name !== areaName);
     const result = await onUpdateHierarchy(updated);
@@ -210,7 +210,7 @@ export default function Sidebar({
 
   const handleDeleteProject = (e: React.MouseEvent, areaName: string, projectName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the Project "${projectName}"?`)) return;
+    if (!safeConfirm(`Delete the Project "${projectName}"? Its tasks and notes will move to Unassigned.`)) return;
 
     const updated = hierarchy.map(a => {
       if (a.name === areaName) {
@@ -230,7 +230,7 @@ export default function Sidebar({
 
   const handleDeleteSubProject = (e: React.MouseEvent, areaName: string, projectName: string, subProjectName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the SubProject "${subProjectName}"?`)) return;
+    if (!safeConfirm(`Delete the Subproject "${subProjectName}"? Its tasks and notes will move to the parent Project.`)) return;
 
     const updated = hierarchy.map(a => {
       if (a.name === areaName) {

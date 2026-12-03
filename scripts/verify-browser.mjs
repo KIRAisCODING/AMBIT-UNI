@@ -20,7 +20,8 @@ export async function verifyBrowser(chromium, origin) {
     };
     const task = {
       id: 'fixture-task', title: 'Fixture Task', description: 'Original description',
-      projectId: 'fixture-project', status: 'TODO', priority: 'LOW',
+      projectId: 'fixture-project', project: { id: 'fixture-project', name: 'Existing Project' },
+      status: 'TODO', priority: 'LOW',
       dueDate: '2027-01-09T12:30:00.000Z', scheduledDate: '2027-01-07',
       createdAt: new Date().toISOString(), tags: [],
     };
@@ -93,7 +94,10 @@ export async function verifyBrowser(chromium, origin) {
         '/api/dashboard': {},
         '/api/analytics': {
           areaProgress: {}, momentumData: [], habitHeatmap: {},
-          unassignedCount: 0, activeProjects: [],
+          unassignedCount: 0, activeProjects: [
+            { id: 'fixture-project', name: 'Existing Project', pct: 0, total: 1, openTasks: 1, areaName: 'Fixture Area' },
+            { id: 'empty-project', name: 'Empty Project', pct: 0, total: 0, hasTasks: false, openTasks: 0 },
+          ],
           thisWeekMetrics: { completedThisWeek: 0, createdThisWeek: 0, habitCompletionRate: 0, activeProjectsCount: 0 },
         },
       };
@@ -124,7 +128,10 @@ export async function verifyBrowser(chromium, origin) {
     assert.equal(projectCreated, true);
     console.log('Creating a Project preserves its parent Area expansion.');
 
-    page.on('dialog', (dialog) => dialog.accept());
+    page.once('dialog', (dialog) => {
+      assert.match(dialog.message(), /Only empty Areas can be deleted/);
+      return dialog.accept();
+    });
     await areaRow.hover();
     await areaRow.getByTitle('Delete Area').click();
     const error = page.getByRole('alert').filter({ hasText: 'Area contains children' });
@@ -248,7 +255,10 @@ export async function verifyBrowser(chromium, origin) {
       'habit-consistency', 'unassigned-thoughts', 'this-week', 'attention-required', 'next-week',
     ];
     for (const card of cards) await page.locator('#card-' + card).waitFor();
-    console.log('The canonical nine Analytics cards render.');
+    await page.getByText(/No completed tasks in this range yet/).waitFor();
+    await page.locator('#card-why-am-i-stuck').getByText('Fixture Task', { exact: true }).waitFor();
+    await page.locator('#card-active-projects').getByText('No tasks', { exact: true }).waitFor();
+    console.log('The nine Analytics cards render with guidance for an empty momentum range.');
 
     const signedOut = await browser.newPage();
     try {

@@ -2,6 +2,7 @@ import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { TaskStatus, HabitFrequency, ProjectStatus, CaptureStatus } from "@prisma/client";
 import { getUserLocalToday, addDaysToDateOnly } from "@/lib/dateUtils";
+import { parseHabitDescription, isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -26,14 +27,8 @@ export async function GET(req: Request) {
           orderBy: { order: "asc" },
           include: {
             projects: {
-              where: { archivedAt: null },
+              where: { userId, archivedAt: null },
               orderBy: { order: "asc" },
-              include: {
-                subProjects: {
-                  where: { archivedAt: null },
-                  orderBy: { order: "asc" },
-                },
-              },
             },
           },
         }),
@@ -222,18 +217,49 @@ export async function GET(req: Request) {
     let totalScheduledHabits = 0;
     let completedHabitsCount = 0;
 
-    for (const habit of habits) {
-      const logsThisWeek = habitLogs.filter(
-        (l) => l.habitId === habit.id && past7DaysSet.has(l.date)
-      ).length;
+    // Per-habit set of logged dates inside the rolling 7-day window.
+    const habitLoggedDaysInWindow = new Map<string, Set<string>>();
+    for (const log of habitLogs) {
+      if (!past7DaysSet.has(log.date)) continue;
+      let dates = habitLoggedDaysInWindow.get(log.habitId);
+      if (!dates) {
+        dates = new Set<string>();
+        habitLoggedDaysInWindow.set(log.habitId, dates);
+      }
+      dates.add(log.date);
+    }
 
-      if (habit.frequency === HabitFrequency.DAILY) {
+    for (const habit of habits) {
+      const loggedDates = habitLoggedDaysInWindow.get(habit.id) ?? new Set<string>();
+
+      // Selected-weekday habits count only the scheduled days that fall inside
+      // the rolling window. Logs on rest days never satisfy a scheduled day.
+      const parsedDescription = parseHabitDescription(habit.description);
+      const weekdays =
+        habit.frequency === HabitFrequency.WEEKLY &&
+        Array.isArray(parsedDescription.weekdays) &&
+        parsedDescription.weekdays.length > 0
+          ? parsedDescription.weekdays
+          : null;
+
+      if (weekdays) {
+        let scheduledDays = 0;
+        let completedScheduledDays = 0;
+        const startDate = getUserLocalToday(timeZone, habit.startDate);
+        for (const dateStr of past7DaysSet) {
+          if (dateStr < startDate || !isHabitScheduledOnDate(weekdays, dateStr)) continue;
+          scheduledDays++;
+          if (loggedDates.has(dateStr)) completedScheduledDays++;
+        }
+        totalScheduledHabits += scheduledDays;
+        completedHabitsCount += Math.min(completedScheduledDays, scheduledDays);
+      } else if (habit.frequency === HabitFrequency.DAILY) {
         totalScheduledHabits += 7;
-        completedHabitsCount += Math.min(logsThisWeek, 7);
+        completedHabitsCount += Math.min(loggedDates.size, 7);
       } else {
         const target = habit.targetDaysPerWeek || 3;
         totalScheduledHabits += target;
-        completedHabitsCount += Math.min(logsThisWeek, target);
+        completedHabitsCount += Math.min(loggedDates.size, target);
       }
     }
 
@@ -244,21 +270,169 @@ export async function GET(req: Request) {
 
     // 8. Active Projects Progress
     const allProjects = areas.flatMap((a) => a.projects);
-    const activeProjectsList: { name: string; pct: number; total: number }[] = [];
+    const areaNameById = new Map(areas.map((a) => [a.id, a.name] as const));
+    const activeProjectsList: {
+      id: string;
+      name: string;
+      pct: number;
+      total: number;
+      hasTasks: boolean;
+      openTasks: number;
+      areaName: string | null;
+    }[] = [];
 
-    for (const proj of allProjects) {
-      if (proj.status === ProjectStatus.ACTIVE) {
-        const projTasks = resolvedTasks.filter(
-          (t) => t.effectiveProjectId === proj.id && t.status !== TaskStatus.CANCELLED
-        );
-        const completed = projTasks.filter((t) => t.status === TaskStatus.COMPLETED).length;
-        const pct = projTasks.length > 0 ? Math.round((completed / projTasks.length) * 100) : 0;
-        activeProjectsList.push({
-          name: proj.name,
-          pct,
-          total: projTasks.length,
-        });
+    const nonCancelledTasksByProject = new Map<string, typeof resolvedTasks>();
+    for (const t of resolvedTasks) {
+      if (t.status === TaskStatus.CANCELLED) continue;
+      const projectId = t.effectiveProjectId;
+      if (!projectId) continue;
+      const bucket = nonCancelledTasksByProject.get(projectId);
+      if (bucket) bucket.push(t);
+      else nonCancelledTasksByProject.set(projectId, [t]);
+    }
+
+    const activeProjects = allProjects.filter((p) => p.status === ProjectStatus.ACTIVE);
+    for (const proj of activeProjects) {
+      const projTasks = nonCancelledTasksByProject.get(proj.id) ?? [];
+      const completed = projTasks.filter((t) => t.status === TaskStatus.COMPLETED).length;
+      const openTasks = projTasks.filter(
+        (t) => t.status === TaskStatus.TODO || t.status === TaskStatus.IN_PROGRESS
+      ).length;
+      // An empty Project is a distinct "no tasks yet" state, not a 0% failure.
+      const pct = projTasks.length > 0 ? Math.round((completed / projTasks.length) * 100) : 0;
+      activeProjectsList.push({
+        id: proj.id,
+        name: proj.name,
+        pct,
+        total: projTasks.length,
+        hasTasks: projTasks.length > 0,
+        openTasks,
+        areaName: areaNameById.get(proj.areaId) ?? null,
+      });
+    }
+
+    // 9. Attention Required (data-driven dormancy)
+    // Historical Analytics used a 7-day Project threshold. We keep that as the
+    // single cold threshold and derive the real age from persisted activity:
+    // the newest of the Project's own updatedAt and its non-cancelled tasks'
+    // updatedAt. Zero progress alone is never treated as inactivity.
+    const COLD_THRESHOLD_DAYS = 7;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+
+    const attentionAlerts: {
+      type: string;
+      title: string;
+      desc: string;
+      days: number;
+      area: string;
+      key: string;
+    }[] = [];
+
+    for (const proj of activeProjects) {
+      const projTasks = nonCancelledTasksByProject.get(proj.id) ?? [];
+      const openTasks = projTasks.filter(
+        (t) => t.status === TaskStatus.TODO || t.status === TaskStatus.IN_PROGRESS
+      );
+      // Only Projects with real open work can be "cold".
+      if (openTasks.length === 0) continue;
+
+      // A freshly created Project is still ramping up, not dormant.
+      const ageMs = nowMs - proj.createdAt.getTime();
+      if (ageMs < COLD_THRESHOLD_DAYS * DAY_MS) continue;
+
+      let lastActivityMs = proj.updatedAt.getTime();
+      for (const t of projTasks) {
+        if (t.updatedAt.getTime() > lastActivityMs) lastActivityMs = t.updatedAt.getTime();
       }
+      const idleDays = Math.floor((nowMs - lastActivityMs) / DAY_MS);
+      if (idleDays < COLD_THRESHOLD_DAYS) continue;
+
+      attentionAlerts.push({
+        type: "Inactive Project",
+        title: proj.name,
+        desc: `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"} untouched for ${idleDays} day${idleDays === 1 ? "" : "s"}`,
+        days: idleDays,
+        area: areaNameById.get(proj.areaId) ?? "Unassigned",
+        key: `project:${proj.id}`,
+      });
+    }
+
+    // Factual habit dormancy: time since the last real check-in, no inferred
+    // "broken streak" explanation. Uses the Habit's own Area name.
+    const latestLogDateByHabit = new Map<string, string>();
+    for (const log of habitLogs) {
+      const prev = latestLogDateByHabit.get(log.habitId);
+      if (!prev || log.date > prev) latestLogDateByHabit.set(log.habitId, log.date);
+    }
+      const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+    for (const habit of habits) {
+      const lastLogDate = latestLogDateByHabit.get(habit.id);
+      if (!lastLogDate) continue;
+      const lastLogMs = Date.parse(`${lastLogDate}T00:00:00Z`);
+      if (Number.isNaN(lastLogMs)) continue;
+      const daysSince = Math.floor((todayMs - lastLogMs) / DAY_MS);
+      if (daysSince < COLD_THRESHOLD_DAYS) continue;
+      attentionAlerts.push({
+        type: "Missed Habit",
+        title: habit.name,
+        desc: `${daysSince} day${daysSince === 1 ? "" : "s"} since last check-in`,
+        days: daysSince,
+        area: habit.areaId ? areaNameById.get(habit.areaId) ?? "Unassigned" : "Unassigned",
+        key: `habit:${habit.id}`,
+      });
+    }
+
+    attentionAlerts.sort((a, b) => b.days - a.days || a.title.localeCompare(b.title));
+
+    // 10. Next Week suggestions
+    // Deterministic, grounded in actual open work. Stuck and cold attention
+    // cases share a dedupe key so one Project never yields two suggestions.
+    const nextWeekSuggestions: { action: string; item: string; key: string }[] = [];
+    const suggestedKeys = new Set<string>();
+
+    const stuckCandidates = activeProjectsList
+      .filter((p) => p.hasTasks && p.openTasks > 0 && p.pct < 100)
+      .sort((a, b) => a.pct - b.pct || a.name.localeCompare(b.name));
+    const stuck = stuckCandidates[0] ?? null;
+
+    if (stuck) {
+      nextWeekSuggestions.push({
+        action: "Resume Project",
+        item: `Continue ${stuck.name} — ${stuck.openTasks} open task${stuck.openTasks === 1 ? "" : "s"} remaining`,
+        key: `project:${stuck.id}`,
+      });
+      suggestedKeys.add(`project:${stuck.id}`);
+    }
+
+    for (const alert of attentionAlerts) {
+      if (alert.type !== "Inactive Project") continue;
+      if (suggestedKeys.has(alert.key)) continue;
+      nextWeekSuggestions.push({
+        action: "Revisit Cold Project",
+        item: `Review ${alert.title} — ${alert.days} days since last activity`,
+        key: alert.key,
+      });
+      suggestedKeys.add(alert.key);
+    }
+
+    for (const alert of attentionAlerts) {
+      if (alert.type !== "Missed Habit") continue;
+      if (suggestedKeys.has(alert.key)) continue;
+      nextWeekSuggestions.push({
+        action: "Restart Habit",
+        item: `Check in on ${alert.title} — ${alert.days} days since last check-in`,
+        key: alert.key,
+      });
+      suggestedKeys.add(alert.key);
+    }
+
+    if (unassignedCount > 8) {
+      nextWeekSuggestions.push({
+        action: "Organize Inbox",
+        item: `Review and file ${unassignedCount} unassigned thoughts`,
+        key: "inbox",
+      });
     }
 
     return NextResponse.json({
@@ -271,11 +445,16 @@ export async function GET(req: Request) {
         completedThisWeek,
         createdThisWeek,
         habitCompletionRate,
-        activeProjectsCount: allProjects.filter((p) => p.status === ProjectStatus.ACTIVE).length,
+        activeProjectsCount: activeProjects.length,
       },
       activeProjects: activeProjectsList,
+      attentionAlerts,
+      nextWeekSuggestions: nextWeekSuggestions.slice(0, 4),
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Internal server error" },
+      { status: 500 },
+    );
   }
 }
