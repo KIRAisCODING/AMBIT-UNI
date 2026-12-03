@@ -6,7 +6,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     if (process.env.NODE_ENV !== "development") return [];
 
-    return [{ source: "/", destination: "http://localhost:3000/", permanent: false }];
+    const webPort = process.env.AMBIT_DEV_WEB_PORT || "3000";
+    return [{ source: "/", destination: `http://localhost:${webPort}/`, permanent: false }];
   },
 };
 
