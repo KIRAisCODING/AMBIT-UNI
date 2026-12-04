@@ -62,47 +62,45 @@ export function parseISODateOnly(dateStr: string): string {
 }
 
 /**
- * Returns the current date formatted as YYYY-MM-DD in the specified user timezone.
+ * Returns a date formatted as YYYY-MM-DD in the specified user timezone.
  * Falls back to "UTC" if timezone is missing or invalid.
  */
-export function getUserLocalToday(timeZone: string = "UTC"): string {
+export function getUserLocalToday(timeZone: string = "UTC", date = new Date()): string {
+  return formatCalendarDate(getCalendarFormatter(timeZone), date);
+}
+
+export function normalizeTimeZone(timeZone: string): string {
+  return getCalendarFormatter(timeZone).resolvedOptions().timeZone;
+}
+
+function getCalendarFormatter(timeZone: string): Intl.DateTimeFormat {
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  };
   try {
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    return formatter.format(new Date());
+    return new Intl.DateTimeFormat("en-CA", { ...options, timeZone });
   } catch {
-    // If timezone string is invalid, fall back to UTC
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "UTC",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    return formatter.format(new Date());
+    return new Intl.DateTimeFormat("en-CA", { ...options, timeZone: "UTC" });
   }
+}
+
+function formatCalendarDate(formatter: Intl.DateTimeFormat, date: Date): string {
+  const parts = formatter.formatToParts(date);
+  const year = parts.find((part) => part.type === "year")!.value;
+  const month = parts.find((part) => part.type === "month")!.value;
+  const day = parts.find((part) => part.type === "day")!.value;
+  return `${year.padStart(4, "0")}-${month}-${day}`;
 }
 
 /**
  * Adds or subtracts days from a YYYY-MM-DD string without UTC timezone drift.
  */
 export function addDaysToDateOnly(dateStr: string, days: number): string {
-  parseISODateOnly(dateStr);
-  const [yearStr, monthStr, dayStr] = dateStr.split("-");
-  const year = parseInt(yearStr, 10);
-  const month = parseInt(monthStr, 10) - 1; // 0-indexed for Date UTC
-  const day = parseInt(dayStr, 10);
-
-  // Use UTC methods to perform pure calendar math without local offset changes
-  const d = new Date(Date.UTC(year, month, day + days));
-  const newYear = d.getUTCFullYear();
-  const newMonth = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const newDay = String(d.getUTCDate()).padStart(2, "0");
-
-  return `${newYear}-${newMonth}-${newDay}`;
+  const date = new Date(`${parseISODateOnly(dateStr)}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().split("T")[0];
 }
 
 /**
@@ -142,33 +140,33 @@ export function parseISODateTime(val: unknown): Date | null {
  * Given a user timezone and YYYY-MM-DD string, computes the start of the day (00:00:00.000) as a UTC Date.
  */
 export function toUtcStartOfDay(dateStr: string, timeZone: string = "UTC"): Date {
-  parseISODateOnly(dateStr);
-  const [year, month, day] = dateStr.split("-").map((s) => parseInt(s, 10));
+  const midnight = Date.parse(`${parseISODateOnly(dateStr)}T00:00:00.000Z`);
+  const formatter = getCalendarFormatter(timeZone);
+  if (formatter.resolvedOptions().timeZone === "UTC") return new Date(midnight);
 
-  // If UTC, construct directly
-  if (timeZone.toUpperCase() === "UTC") {
-    return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+  // Find the first instant of the local date, including days that begin after
+  // midnight due to an offset change. A skipped date shares the next boundary.
+  const dayMs = 86_400_000;
+  let lower = midnight - dayMs;
+  let upper = midnight + dayMs;
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (formatCalendarDate(formatter, new Date(middle)) < dateStr) {
+      lower = middle + 1;
+    } else {
+      upper = middle;
+    }
   }
-
-  // Construct in user timezone by using ISO approximation
-  const approximateIso = `${dateStr}T00:00:00.000`;
-  const utcDate = new Date(`${approximateIso}Z`);
-  return utcDate;
+  return new Date(lower);
 }
 
 /**
- * Given a user timezone and YYYY-MM-DD string, computes the end of the day (23:59:59.999) as a UTC Date.
+ * Given a user timezone and YYYY-MM-DD string, computes the last instant of the local day.
  */
 export function toUtcEndOfDay(dateStr: string, timeZone: string = "UTC"): Date {
-  parseISODateOnly(dateStr);
-  const [year, month, day] = dateStr.split("-").map((s) => parseInt(s, 10));
-
-  if (timeZone.toUpperCase() === "UTC") {
-    return new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
+  if (dateStr === "9999-12-31") {
+    return new Date(toUtcStartOfDay(dateStr, timeZone).getTime() + 86_399_999);
   }
-
-  const approximateIso = `${dateStr}T23:59:59.999`;
-  const utcDate = new Date(`${approximateIso}Z`);
-  return utcDate;
+  const nextDay = addDaysToDateOnly(dateStr, 1);
+  return new Date(toUtcStartOfDay(nextDay, timeZone).getTime() - 1);
 }
-

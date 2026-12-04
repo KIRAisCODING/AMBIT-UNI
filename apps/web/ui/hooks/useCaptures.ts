@@ -18,6 +18,7 @@ export interface PromoteCaptureOptions {
   tags?: string[];
   frequency?: string;
   targetDaysPerWeek?: number | null;
+  weekdays?: number[] | null;
 }
 
 export function useCaptures() {

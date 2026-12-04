@@ -95,7 +95,7 @@ export interface BrainItem {
   status?: TaskStatus;
   completed?: boolean;
   completedAt?: string;
-  dueDate?: string;
+  dueDate?: string | null;
   deadline?: string;
   scheduledDate?: string; // YYYY-MM-DD format
   smartSummary?: string;
@@ -108,6 +108,7 @@ export interface Habit {
   name: string;
   description?: string | null;
   frequency: 'daily' | 'weekly' | 'DAILY' | 'WEEKLY';
+  weekdays?: number[] | null; // Selected ISO weekdays 1=Mon..7=Sun (WEEKLY only)
   streak: number;
   currentStreak?: number;
   longestStreak?: number;
@@ -211,6 +212,7 @@ export interface HabitSnapshotItem {
   completedToday: boolean;
   frequency: 'DAILY' | 'WEEKLY' | 'daily' | 'weekly';
   targetDaysPerWeek?: number | null;
+  weekdays?: number[] | null;
   weeklyProgress?: {
     completed: number;
     target: number;
@@ -331,9 +333,30 @@ export interface ThisWeekMetrics {
 }
 
 export interface ActiveProjectMetric {
+  id?: string;
   name: string;
   pct: number;
   total: number;
+  /** False when the Project has no eligible (non-cancelled) tasks yet. */
+  hasTasks?: boolean;
+  /** Count of TODO + IN_PROGRESS tasks, when the server provides it. */
+  openTasks?: number;
+  areaName?: string | null;
+}
+
+export interface AttentionAlert {
+  type: string;
+  title: string;
+  desc: string;
+  days: number;
+  area: string;
+  key?: string;
+}
+
+export interface NextWeekSuggestion {
+  action: string;
+  item: string;
+  key?: string;
 }
 
 export interface AnalyticsResponse {
@@ -347,4 +370,8 @@ export interface AnalyticsResponse {
   unassignedCount: number;
   thisWeekMetrics: ThisWeekMetrics;
   activeProjects: ActiveProjectMetric[];
+  /** Data-driven dormancy alerts (additive). */
+  attentionAlerts?: AttentionAlert[];
+  /** Deterministic, deduplicated forward-looking suggestions (additive). */
+  nextWeekSuggestions?: NextWeekSuggestion[];
 }

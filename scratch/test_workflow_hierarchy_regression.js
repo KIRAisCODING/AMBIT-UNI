@@ -1,6 +1,6 @@
 /**
  * AMBIT Workflow Integrity, Hierarchy Visibility & Navigation Simplification
- * Comprehensive Regression Verification Suite (24 Behaviour Assertions)
+ * Comprehensive Regression Verification Suite (Behaviour Assertions)
  * Target DB: ambit_test_db (Neon Serverless PostgreSQL)
  */
 
@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 
 // 1. Load backend .env and target isolated test database ambit_test_db
 const envPath = path.join(__dirname, '../apps/api/.env');
-if (fs.existsSync(envPath)) {
+if (!process.env.DIRECT_URL && fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
     const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
@@ -58,6 +58,9 @@ LIMIT_CONFIGS.read.limit = 100000;
 
 // Target route handlers via jiti
 const inboxRoute = jiti(path.join(backendDir, 'app/api/inbox/route.ts'));
+const inboxDetailRoute = jiti(path.join(backendDir, 'app/api/inbox/[id]/route.ts'));
+const inboxTrashRoute = jiti(path.join(backendDir, 'app/api/inbox/[id]/trash/route.ts'));
+const inboxRestoreRoute = jiti(path.join(backendDir, 'app/api/inbox/[id]/restore/route.ts'));
 const inboxPromoteRoute = jiti(path.join(backendDir, 'app/api/inbox/[id]/promote/route.ts'));
 const tasksRoute = jiti(path.join(backendDir, 'app/api/tasks/route.ts'));
 const taskDetailRoute = jiti(path.join(backendDir, 'app/api/tasks/[id]/route.ts'));
@@ -154,6 +157,8 @@ async function runRegressionSuite() {
 
     const cap = await prisma.capture.findUnique({ where: { id: taskCapId } });
     assert(cap !== null && cap.status === 'INBOX', 'Capture stored in captures table with status INBOX');
+    assert(cap !== null && cap.intendedType === 'TASK', 'Quick Capture Task persists intendedType TASK');
+    assert(data.type === 'TASK', 'Quick Capture Task response returns persisted type TASK');
 
     const taskCount = await prisma.task.count({ where: { userId: testUser.id, title: 'Audit Quick Task' } });
     assert(taskCount === 0, 'Quick Capture Task NOT inserted into first-class tasks table');
@@ -171,6 +176,10 @@ async function runRegressionSuite() {
     const data = await res.json();
     noteCapId = data.id;
 
+    assert(data.type === 'NOTE', 'Quick Capture Note response returns persisted type NOTE');
+    const noteCap = await prisma.capture.findUnique({ where: { id: noteCapId } });
+    assert(noteCap !== null && noteCap.intendedType === 'NOTE', 'Quick Capture Note persists intendedType NOTE');
+
     const noteCount = await prisma.note.count({ where: { userId: testUser.id, content: 'Audit Quick Note' } });
     assert(noteCount === 0, 'Quick Capture Note NOT inserted into first-class notes table');
   }
@@ -187,8 +196,125 @@ async function runRegressionSuite() {
     const data = await res.json();
     habitCapId = data.id;
 
+    assert(data.type === 'HABIT', 'Quick Capture Habit response returns persisted type HABIT');
+    const habitCap = await prisma.capture.findUnique({ where: { id: habitCapId } });
+    assert(habitCap !== null && habitCap.intendedType === 'HABIT', 'Quick Capture Habit persists intendedType HABIT');
+
     const habitCount = await prisma.habit.count({ where: { userId: testUser.id, name: 'Audit Quick Habit' } });
     assert(habitCount === 0, 'Quick Capture Habit NOT inserted into first-class habits table');
+  }
+
+  console.log('\n--- Phase 1B: Capture Intent Persistence, Legacy & Validation ---');
+
+  // 1.4 Missing type still allows legacy raw intake; intent stays NULL and triage defaults to TASK
+  let legacyCapId;
+  {
+    const req = makeRequest('http://localhost:3000/api/inbox', 'POST', {
+      rawContent: 'Legacy raw thought without intent',
+    });
+    const res = await inboxRoute.POST(req);
+    assert(res.status === 201, 'Capture without type returns HTTP 201 (legacy intake allowed)');
+    const data = await res.json();
+    legacyCapId = data.id;
+
+    assert(data.type === 'TASK', 'Capture without type defaults response type to TASK');
+    assert(data.intendedType === null, 'Capture without type persists NULL intent');
+
+    const cap = await prisma.capture.findUnique({ where: { id: legacyCapId } });
+    assert(cap !== null && cap.intendedType === null, 'Missing type leaves intendedType NULL in database');
+  }
+
+  // 1.5 Legacy title-case payloads normalize to the enum
+  {
+    const req = makeRequest('http://localhost:3000/api/inbox', 'POST', {
+      rawContent: 'Title case note intent',
+      type: 'Note',
+    });
+    const res = await inboxRoute.POST(req);
+    assert(res.status === 201, 'Title-case type payload returns HTTP 201');
+    const data = await res.json();
+
+    assert(data.type === 'NOTE', 'Title-case type "Note" normalizes to NOTE');
+    const cap = await prisma.capture.findUnique({ where: { id: data.id } });
+    assert(cap !== null && cap.intendedType === 'NOTE', 'Title-case type persists normalized enum NOTE');
+  }
+
+  // 1.6 Unsupported explicit types are rejected and create nothing
+  {
+    const before = await prisma.capture.count({
+      where: { userId: testUser.id, content: 'Unsupported project capture' },
+    });
+    const req = makeRequest('http://localhost:3000/api/inbox', 'POST', {
+      rawContent: 'Unsupported project capture',
+      type: 'Project',
+    });
+    const res = await inboxRoute.POST(req);
+    assert(res.status === 400, 'Unsupported explicit type "Project" returns HTTP 400');
+
+    const after = await prisma.capture.count({
+      where: { userId: testUser.id, content: 'Unsupported project capture' },
+    });
+    assert(after === before, 'Rejected explicit type creates no capture row');
+  }
+
+  // 1.7 Inbox list returns the persisted intent for every capture
+  {
+    const listReq = makeRequest('http://localhost:3000/api/inbox?status=INBOX', 'GET');
+    const listRes = await inboxRoute.GET(listReq);
+    assert(listRes.status === 200, 'GET /api/inbox returns HTTP 200');
+    const list = await listRes.json();
+
+    assert(list.find((c) => c.id === noteCapId)?.type === 'NOTE', 'Inbox list returns persisted NOTE type');
+    assert(list.find((c) => c.id === habitCapId)?.type === 'HABIT', 'Inbox list returns persisted HABIT type');
+    assert(list.find((c) => c.id === legacyCapId)?.type === 'TASK', 'Inbox list defaults legacy capture type to TASK');
+  }
+
+  // 1.8 Inline edit can override intent, rejects invalid intent, and omitted type is a no-op
+  {
+    const req = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}`, 'PATCH', {
+      type: 'Habit',
+    });
+    const res = await inboxDetailRoute.PATCH(req, { params: Promise.resolve({ id: legacyCapId }) });
+    assert(res.status === 200, 'PATCH capture type returns HTTP 200');
+    const body = await res.json();
+    assert(body.type === 'HABIT', 'Edited capture response returns normalized HABIT type');
+
+    const cap = await prisma.capture.findUnique({ where: { id: legacyCapId } });
+    assert(cap !== null && cap.intendedType === 'HABIT', 'Edited capture persists intendedType HABIT');
+
+    const badReq = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}`, 'PATCH', {
+      type: 'Journal',
+    });
+    const badRes = await inboxDetailRoute.PATCH(badReq, { params: Promise.resolve({ id: legacyCapId }) });
+    assert(badRes.status === 400, 'Editing capture to unsupported type "Journal" returns HTTP 400');
+
+    const unchanged = await prisma.capture.findUnique({ where: { id: legacyCapId } });
+    assert(unchanged !== null && unchanged.intendedType === 'HABIT', 'Rejected edit leaves persisted intent unchanged');
+
+    const noopReq = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}`, 'PATCH', {
+      content: 'Legacy raw thought updated',
+    });
+    const noopRes = await inboxDetailRoute.PATCH(noopReq, { params: Promise.resolve({ id: legacyCapId }) });
+    const noopBody = await noopRes.json();
+    assert(noopRes.status === 200 && noopBody.type === 'HABIT', 'Edit without type preserves existing intent');
+  }
+
+  // 1.9 Detail, trash and restore all return the same persisted type
+  {
+    const detailReq = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}`, 'GET');
+    const detailRes = await inboxDetailRoute.GET(detailReq, { params: Promise.resolve({ id: legacyCapId }) });
+    const detail = await detailRes.json();
+    assert(detailRes.status === 200 && detail.type === 'HABIT', 'GET /api/inbox/:id returns persisted type HABIT');
+
+    const trashReq = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}/trash`, 'PATCH');
+    const trashRes = await inboxTrashRoute.DELETE(trashReq, { params: Promise.resolve({ id: legacyCapId }) });
+    const trashed = await trashRes.json();
+    assert(trashRes.status === 200 && trashed.capture.type === 'HABIT', 'Trash response preserves persisted type HABIT');
+
+    const restoreReq = makeRequest(`http://localhost:3000/api/inbox/${legacyCapId}/restore`, 'PATCH');
+    const restoreRes = await inboxRestoreRoute.PATCH(restoreReq, { params: Promise.resolve({ id: legacyCapId }) });
+    const restored = await restoreRes.json();
+    assert(restoreRes.status === 200 && restored.capture.type === 'HABIT', 'Restore response preserves persisted type HABIT');
   }
 
   console.log('\n--- Phase 2: Hierarchy Setup & Capture Promotion ---');
@@ -250,6 +376,14 @@ async function runRegressionSuite() {
 
     const noteRecord = await prisma.note.findUnique({ where: { id: body.note.id } });
     assert(noteRecord !== null && noteRecord.projectId === projectId, 'Note exists in notes table with correct projectId');
+
+    const promotedCapture = await prisma.capture.findUnique({ where: { id: noteCapId } });
+    assert(
+      promotedCapture !== null &&
+        promotedCapture.intendedType === 'NOTE' &&
+        promotedCapture.promotedType === 'NOTE',
+      'Promotion preserves intendedType NOTE separately from promotedType'
+    );
   }
 
   // 2.4 Promote Habit Capture
@@ -417,7 +551,7 @@ async function runRegressionSuite() {
     console.error(`FAILED with ${failedAssertions} errors.`);
     process.exit(1);
   } else {
-    console.log('ALL 24 WORKFLOW & HIERARCHY ASSERTIONS PASSED PERFECTLY.');
+    console.log(`ALL ${totalAssertions} WORKFLOW & HIERARCHY ASSERTIONS PASSED PERFECTLY.`);
   }
 }
 

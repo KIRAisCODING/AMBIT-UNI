@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiClient } from '../lib/apiClient';
 
 export interface UserSettings {
   userName: string;
@@ -131,16 +132,8 @@ export function useSettings() {
   };
 
   const resetData = async (action: 'clear' | 'seed') => {
-    try {
-      await fetch('/api/settings/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, confirm: true }),
-      });
-      window.location.reload();
-    } catch (err) {
-      console.error('Failed to reset data:', err);
-    }
+    await apiClient.post('/api/settings/reset', { action, confirm: true });
+    window.location.reload();
   };
 
   const login = async () => {

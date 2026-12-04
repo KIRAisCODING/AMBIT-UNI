@@ -1,44 +1,81 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Folder, Calendar, Tag, AlertCircle } from 'lucide-react';
-import { BrainItem, ItemType, AreaHierarchy } from '../types';
+import { BrainItem, ItemType, AreaHierarchy, TaskStatus, TaskPriority } from '../types';
 
 interface EditInboxItemModalProps {
   item: BrainItem;
   hierarchy: AreaHierarchy[];
   isOpen?: boolean;
+  /**
+   * Explicit opt-in for Task-specific fields (description, status, priority and
+   * separate due/scheduled dates). Other modal uses leave this off and keep the
+   * original Inbox behaviour unchanged.
+   */
+  taskFields?: boolean;
   onSave: (id: string, updates: Partial<BrainItem>) => Promise<void>;
   onClose: () => void;
 }
+
+const normalizePriority = (value?: BrainItem['priority']): TaskPriority => {
+  const upper = String(value || 'NONE').toUpperCase();
+  return (['NONE', 'LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(upper)
+    ? upper
+    : 'NONE') as TaskPriority;
+};
+
+const toDateInputValue = (value?: string | null): string => {
+  if (!value) return '';
+  return value.includes('T') ? value.split('T')[0] : value;
+};
 
 export default function EditInboxItemModal({
   item,
   hierarchy = [],
   isOpen,
+  taskFields = false,
   onSave,
   onClose,
 }: EditInboxItemModalProps) {
   const [content, setContent] = useState(item.content || '');
   const [type, setType] = useState<ItemType>(item.type || 'Task');
-  const [scheduledDate, setScheduledDate] = useState(item.scheduledDate || '');
+  const [scheduledDate, setScheduledDate] = useState(toDateInputValue(item.scheduledDate));
+
+  // Task-specific field state (only surfaced when taskFields is opted in)
+  const [description, setDescription] = useState(item.description || '');
+  const [status, setStatus] = useState<TaskStatus>(item.status || 'TODO');
+  const [priority, setPriority] = useState<TaskPriority>(normalizePriority(item.priority));
+  const [dueDate, setDueDate] = useState(toDateInputValue(item.dueDate));
 
   // Helper to resolve hierarchy IDs from item
   const resolveInitialHierarchy = (targetItem: BrainItem) => {
     let resolvedAreaId = targetItem.areaId || '';
-    if (!resolvedAreaId && targetItem.area) {
+    const containingArea = taskFields && !resolvedAreaId
+      ? hierarchy.find((area) => area.projects.some((project) =>
+          (targetItem.projectId && project.id === targetItem.projectId) ||
+          (targetItem.subProjectId && project.subProjects.some((subProject) => subProject.id === targetItem.subProjectId))
+        ))
+      : undefined;
+    if (containingArea?.id) resolvedAreaId = containingArea.id;
+    if (!resolvedAreaId && typeof targetItem.area === 'string') {
       const foundArea = hierarchy.find(a => a.name.toLowerCase() === targetItem.area?.toLowerCase());
       if (foundArea?.id) resolvedAreaId = foundArea.id;
     }
 
     const areaNode = hierarchy.find(a => a.id === resolvedAreaId);
     let resolvedProjectId = targetItem.projectId || '';
-    if (!resolvedProjectId && targetItem.project && areaNode) {
+    if (taskFields && !resolvedProjectId && targetItem.subProjectId) {
+      resolvedProjectId = areaNode?.projects.find((project) =>
+        project.subProjects.some((subProject) => subProject.id === targetItem.subProjectId)
+      )?.id || '';
+    }
+    if (!resolvedProjectId && typeof targetItem.project === 'string' && areaNode) {
       const foundProj = areaNode.projects.find(p => p.name.toLowerCase() === targetItem.project?.toLowerCase());
       if (foundProj?.id) resolvedProjectId = foundProj.id;
     }
 
     const projNode = areaNode?.projects.find(p => p.id === resolvedProjectId);
     let resolvedSubProjectId = targetItem.subProjectId || '';
-    if (!resolvedSubProjectId && targetItem.subProject && projNode) {
+    if (!resolvedSubProjectId && typeof targetItem.subProject === 'string' && projNode) {
       const foundSub = projNode.subProjects.find(sp => sp.name.toLowerCase() === targetItem.subProject?.toLowerCase());
       if (foundSub?.id) resolvedSubProjectId = foundSub.id;
     }
@@ -68,7 +105,11 @@ export default function EditInboxItemModal({
       currentItemIdRef.current = item.id;
       setContent(item.content || '');
       setType(item.type || 'Task');
-      setScheduledDate(item.scheduledDate || '');
+      setScheduledDate(toDateInputValue(item.scheduledDate));
+      setDescription(item.description || '');
+      setStatus(item.status || 'TODO');
+      setPriority(normalizePriority(item.priority));
+      setDueDate(toDateInputValue(item.dueDate));
       setTags(item.tags ? [...item.tags] : []);
       setTagInput('');
       setErrorMsg('');
@@ -160,6 +201,14 @@ export default function EditInboxItemModal({
         subProject: targetSub?.name || null,
         tags: finalTags,
         scheduledDate: scheduledDate || undefined,
+        ...(taskFields
+          ? {
+              description: description.trim() || null,
+              status,
+              priority,
+              dueDate: dueDate !== toDateInputValue(item.dueDate) ? dueDate || null : undefined,
+            }
+          : {}),
       });
       onClose();
     } catch (err: any) {
@@ -205,21 +254,37 @@ export default function EditInboxItemModal({
           {/* Content */}
           <div>
             <label className="block text-xs font-semibold text-textSecondary mb-1.5">
-              Content / Description
+              {taskFields ? 'Title' : 'Content / Description'}
             </label>
             <textarea
               value={content}
               onChange={e => setContent(e.target.value)}
               rows={3}
               className="w-full bg-surfaceSecondary border border-border rounded-xl p-3 text-sm text-textPrimary outline-none focus:ring-1 focus:ring-accent resize-none placeholder:text-textMuted"
-              placeholder="Enter thought or task content..."
+              placeholder={taskFields ? 'Task title...' : 'Enter thought or task content...'}
               required
             />
           </div>
 
+          {/* Task-only description (kept separate from the title) */}
+          {taskFields && (
+            <div>
+              <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                Description
+              </label>
+              <textarea
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                rows={2}
+                className="w-full bg-surfaceSecondary border border-border rounded-xl p-3 text-sm text-textPrimary outline-none focus:ring-1 focus:ring-accent resize-none placeholder:text-textMuted"
+                placeholder="Add actionable details or context..."
+              />
+            </div>
+          )}
+
           {/* Type & Schedule Date */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            {!taskFields && <div>
               <label className="block text-xs font-semibold text-textSecondary mb-1.5">
                 Item Type
               </label>
@@ -232,7 +297,7 @@ export default function EditInboxItemModal({
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             <div>
               <label className="block text-xs font-semibold text-textSecondary mb-1.5 flex items-center gap-1">
@@ -241,12 +306,67 @@ export default function EditInboxItemModal({
               </label>
               <input
                 type="date"
+                aria-label="Scheduled Date"
                 value={scheduledDate}
                 onChange={e => setScheduledDate(e.target.value)}
                 className="w-full bg-surfaceSecondary border border-border rounded-xl px-3 py-2 text-xs font-medium text-textPrimary outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
           </div>
+
+          {/* Task-only status, priority and due date (due date kept separate from schedule) */}
+          {taskFields && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                  Status
+                </label>
+                <select
+                  aria-label="Status"
+                  value={status}
+                  onChange={e => setStatus(e.target.value as TaskStatus)}
+                  className="w-full bg-surfaceSecondary border border-border rounded-xl px-3 py-2 text-xs font-medium text-textPrimary outline-none focus:ring-1 focus:ring-accent"
+                >
+                  <option value="TODO">To Do</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                  Priority
+                </label>
+                <select
+                  aria-label="Priority"
+                  value={priority}
+                  onChange={e => setPriority(e.target.value as TaskPriority)}
+                  className="w-full bg-surfaceSecondary border border-border rounded-xl px-3 py-2 text-xs font-medium text-textPrimary outline-none focus:ring-1 focus:ring-accent"
+                >
+                  <option value="NONE">None</option>
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-textSecondary mb-1.5 flex items-center gap-1">
+                  <Calendar size={13} />
+                  <span>Due Date</span>
+                </label>
+                <input
+                  type="date"
+                  aria-label="Due Date"
+                  value={dueDate}
+                  onChange={e => setDueDate(e.target.value)}
+                  className="w-full bg-surfaceSecondary border border-border rounded-xl px-3 py-2 text-xs font-medium text-textPrimary outline-none focus:ring-1 focus:ring-accent"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Hierarchy Cascade Selection */}
           <div className="p-3.5 bg-surfaceSecondary/60 border border-border rounded-2xl space-y-3">

@@ -1,7 +1,12 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { HabitFrequency } from "@prisma/client";
+import { HabitFrequency, Prisma } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
+import {
+  parseHabitDescription,
+  parseWeekdaysInput,
+  serializeHabitDescription,
+} from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime, toUtcStartOfDay } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -35,8 +40,10 @@ export async function GET(
     }
 
     return NextResponse.json(mapHabitToResponse(habit, { timeZone }));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -82,7 +89,7 @@ export async function PATCH(
       );
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.HabitUncheckedUpdateInput = {};
 
     // Name update
     if (body.name !== undefined) {
@@ -93,13 +100,6 @@ export async function PATCH(
         );
       }
       updateData.name = body.name.trim();
-    }
-
-    // Description / Notes update
-    if (body.description !== undefined) {
-      updateData.description = body.description || null;
-    } else if (body.notes !== undefined) {
-      updateData.description = body.notes || null;
     }
 
     // Frequency & targetDaysPerWeek update
@@ -131,6 +131,40 @@ export async function PATCH(
       }
     } else if (targetFrequency === HabitFrequency.DAILY) {
       updateData.targetDaysPerWeek = null;
+    }
+
+    // Description / Notes + selected weekdays (stored as structured metadata
+    // inside the existing description text). Validation happens before any
+    // write; malformed sets are rejected without modifying the record.
+    const weekdayInput = parseWeekdaysInput(body.weekdays);
+    if (weekdayInput.error) {
+      return NextResponse.json({ error: weekdayInput.error }, { status: 400 });
+    }
+
+    const existingParsed = parseHabitDescription(existingHabit.description);
+    const descriptionProvided =
+      body.description !== undefined || body.notes !== undefined;
+    const rawDescription = body.description !== undefined
+      ? body.description
+      : body.notes;
+    const userDescription = descriptionProvided
+      ? typeof rawDescription === "string" ? rawDescription : null
+      : existingParsed.description;
+    const weekdays = targetFrequency === HabitFrequency.WEEKLY
+      ? weekdayInput.provided ? weekdayInput.weekdays : existingParsed.weekdays
+      : null;
+
+    if (descriptionProvided || weekdayInput.provided || body.frequency !== undefined) {
+      updateData.description = serializeHabitDescription(userDescription, weekdays);
+    }
+
+    if (
+      targetFrequency === HabitFrequency.WEEKLY &&
+      weekdays &&
+      weekdays.length > 0
+    ) {
+      // The selection defines exactly which days are due.
+      updateData.targetDaysPerWeek = weekdays.length;
     }
 
     // Area update
@@ -198,8 +232,10 @@ export async function PATCH(
     });
 
     return NextResponse.json(mapHabitToResponse(updatedHabit, { timeZone }));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -226,7 +262,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

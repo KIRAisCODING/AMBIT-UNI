@@ -1,7 +1,7 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { deleteProject, ProjectDeletePolicy } from "@/lib/deleteHierarchy";
-import { ProjectStatus, TaskStatus } from "@prisma/client";
+import { ProjectStatus, TaskStatus, Prisma } from "@prisma/client";
 import { parseISODateTime } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -74,18 +74,38 @@ export async function GET(
 
   // Calculate task progress formula per Decision 04 & 06:
   // round(completedNonCancelled / totalNonCancelled * 100)
-  const nonCancelled = project.tasks.filter((t) => t.status !== TaskStatus.CANCELLED);
-  const completed = nonCancelled.filter((t) => t.status === TaskStatus.COMPLETED);
+  // Single-placement hierarchy: Tasks inside Subprojects store only
+  // subProjectId, so they must be fetched separately and included.
+  const subProjectIds = project.subProjects.map((sp) => sp.id);
+  const descendantTasks =
+    subProjectIds.length > 0
+      ? await prisma.task.findMany({
+          where: {
+            userId,
+            subProjectId: { in: subProjectIds },
+            status: { not: TaskStatus.CANCELLED },
+          },
+          select: { status: true },
+        })
+      : [];
+
+  const directNonCancelled = project.tasks.filter(
+    (t) => t.status !== TaskStatus.CANCELLED
+  );
+  const eligibleTasks = [...directNonCancelled, ...descendantTasks];
+  const completed = eligibleTasks.filter(
+    (t) => t.status === TaskStatus.COMPLETED
+  );
   const progressPct =
-    nonCancelled.length > 0
-      ? Math.round((completed.length / nonCancelled.length) * 100)
+    eligibleTasks.length > 0
+      ? Math.round((completed.length / eligibleTasks.length) * 100)
       : null;
 
   return NextResponse.json({
     ...project,
     progress: {
-      hasTasks: nonCancelled.length > 0,
-      totalCount: nonCancelled.length,
+      hasTasks: eligibleTasks.length > 0,
+      totalCount: eligibleTasks.length,
       completedCount: completed.length,
       progressPct,
     },
@@ -117,7 +137,7 @@ export async function PATCH(
   }
 
   const body = await req.json().catch(() => ({}));
-  const updateData: any = {};
+  const updateData: Prisma.ProjectUncheckedUpdateInput = {};
 
   // 1. Name
   if (body.name !== undefined) {
@@ -192,9 +212,13 @@ export async function PATCH(
     } else {
       try {
         updateData.targetDate = parseISODateTime(body.targetDate);
-      } catch (err: any) {
+      } catch (err) {
         return NextResponse.json(
-          { error: `Invalid targetDate: ${err.message}` },
+          {
+            error: `Invalid targetDate: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          },
           { status: 400 }
         );
       }

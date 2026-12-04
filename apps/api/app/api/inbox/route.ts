@@ -1,7 +1,8 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { CaptureStatus } from "@prisma/client";
+import { CaptureStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { normalizeCaptureIntent, serializeCapture } from "./captureIntent";
 
 export async function GET(req: Request) {
   try {
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const statusParam = searchParams.get("status")?.toUpperCase();
 
-    const where: any = {
+    const where: Prisma.CaptureWhereInput = {
       userId: session.user.id,
     };
 
@@ -31,25 +32,13 @@ export async function GET(req: Request) {
     });
 
     // Format for client with backwards-compatible attributes
-    const mapped = captures.map((c) => ({
-      id: c.id,
-      content: c.content,
-      rawContent: c.content,
-      status: c.status,
-      promotedType: c.promotedType,
-      promotedId: c.promotedId,
-      trashedAt: c.trashedAt,
-      createdAt: c.createdAt.toISOString(),
-      updatedAt: c.updatedAt.toISOString(),
-      // Legacy compatibility
-      type: "Task",
-      assignment: "later",
-      tags: [],
-    }));
+    const mapped = captures.map(serializeCapture);
 
     return NextResponse.json(mapped);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -75,33 +64,25 @@ export async function POST(req: Request) {
       );
     }
 
+    // Intent is optional, but an explicit unsupported value is a client error.
+    const intent = normalizeCaptureIntent(body.type);
+    if (!intent.ok) {
+      return NextResponse.json({ error: intent.error }, { status: 400 });
+    }
+
     const capture = await prisma.capture.create({
       data: {
         userId: session.user.id,
         content: rawContent,
         status: CaptureStatus.INBOX,
+        intendedType: intent.value,
       },
     });
 
-    return NextResponse.json(
-      {
-        id: capture.id,
-        content: capture.content,
-        rawContent: capture.content,
-        status: capture.status,
-        promotedType: capture.promotedType,
-        promotedId: capture.promotedId,
-        trashedAt: capture.trashedAt,
-        createdAt: capture.createdAt.toISOString(),
-        updatedAt: capture.updatedAt.toISOString(),
-        // Legacy compatibility
-        type: "Task",
-        assignment: "later",
-        tags: [],
-      },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(serializeCapture(capture), { status: 201 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

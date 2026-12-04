@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { 
   Check, Calendar, Tag, Plus, ArrowLeft, ArrowUpRight, AlertCircle, Trash2, Edit2, 
-  CheckCircle2, Circle, Eye, Sparkles, AlertTriangle, GripVertical, Folder, X,
+  CheckCircle2, Circle, Eye, Sparkles, AlertTriangle, GripVertical, Folder, FolderKanban, X,
   FileText, Brain, Zap, CheckSquare
 } from 'lucide-react';
-import { BrainItem, ItemType, AreaHierarchy, Note, Habit } from '../types';
+import { BrainItem, ItemType, AreaHierarchy, Note, Habit, WorkspaceSelection } from '../types';
 import EditInboxItemModal from './EditInboxItemModal';
 
 interface WorkspaceViewProps {
@@ -15,6 +15,7 @@ interface WorkspaceViewProps {
   notes?: Note[];
   habits?: Habit[];
   hierarchy?: AreaHierarchy[];
+  onSelectProject?: (selection: WorkspaceSelection) => void;
   onCreateSubProject?: (name: string, projectId: string) => Promise<void>;
   onToggleComplete: (id: string) => void;
   onDeleteItem: (id: string) => void;
@@ -42,6 +43,7 @@ export default function WorkspaceView({
   notes = [],
   habits = [],
   hierarchy = [],
+  onSelectProject,
   onCreateSubProject,
   onToggleComplete,
   onDeleteItem,
@@ -61,6 +63,9 @@ export default function WorkspaceView({
 
   // Workspace sub-tabs: 'tasks' | 'notes' | 'habits'
   const isAreaWorkspace = Boolean(area && !project && !subProject);
+
+  const areaProjects = isAreaWorkspace ? currentAreaNode?.projects ?? [] : [];
+
   const [activeSection, setActiveSection] = useState<'tasks' | 'notes' | 'habits'>('tasks');
 
   // Helpers to safely resolve hierarchy identifiers and names across legacy and normalized entities
@@ -522,6 +527,56 @@ export default function WorkspaceView({
           </button>
         )}
       </div>
+
+      {/* Area Workspace: child Project cards (Area view only) */}
+      {isAreaWorkspace && areaProjects.length > 0 && (
+        <section aria-labelledby="area-projects-heading" className="mb-8">
+          <div className="flex items-center justify-between mb-3">
+            <h3
+              id="area-projects-heading"
+              className="text-[10px] font-bold uppercase tracking-widest text-textSecondary/60"
+            >
+              Projects in {area}
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {areaProjects.map((projectNode) => (
+              <button
+                key={projectNode.id || projectNode.name}
+                type="button"
+                onClick={() =>
+                  onSelectProject?.({
+                    area: currentAreaNode?.name || area,
+                    project: projectNode.name,
+                  })
+                }
+                className="group flex items-center justify-between gap-3 text-left bg-surface border border-border hover:border-textSecondary/40 rounded-2xl px-4 py-3 canvas-shadow transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                title={`Open ${projectNode.name} workspace`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FolderKanban
+                    size={20}
+                    className="text-textSecondary flex-shrink-0 group-hover:text-textPrimary transition-colors"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-textPrimary truncate">
+                      {projectNode.name}
+                    </div>
+                    <div className="text-[10px] text-textSecondary font-mono truncate">
+                      {projectNode.subProjects.length} subproject
+                      {projectNode.subProjects.length !== 1 ? 's' : ''}
+                    </div>
+                  </div>
+                </div>
+                <ArrowUpRight
+                  size={16}
+                  className="text-textSecondary flex-shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Inline Add Subproject Form */}
       {showAddSubProjectForm && (

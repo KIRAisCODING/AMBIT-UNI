@@ -26,12 +26,12 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The API listens on `127.0.0.1:3001`. For Google sign-in, register `http://localhost:3000` as an authorized origin and `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI. Gemini uses its offline responses when `GEMINI_API_KEY` is unset.
+Open the URL printed by `npm run dev`. The web app uses the first free port starting at 3000, and the API uses a separate loopback port. For Google sign-in, register the printed origin and its `/api/auth/callback/google` redirect URI in Google Cloud. On port 3000, the redirect URI is `http://localhost:3000/api/auth/callback/google`. DeepSeek (via OpenCode Go) uses its offline responses when `OPENCODE_API_KEY` is unset.
 
 For hosted PostgreSQL, set `DATABASE_URL` to the application connection string and `DIRECT_URL` to the direct migration connection string in the API environment.
 
 ## Production
 
-For a single host such as Render, install dependencies with `npm ci --include=dev`, then run `npm run build`, `npm run db:migrate`, and `npm start`. The web app honors the hosting provider's `PORT`, and the API listens on port 3001 on loopback.
+AMBIT is self-hosted on one machine and published on its own domain through a Cloudflare Tunnel. Install dependencies with `npm ci --include=dev`, then run `npm run build`, `npm run db:migrate`, and `npm start`. The web app listens on `PORT` (default 3000), and the API listens on port 3001 on loopback.
 
-For Vercel, create two Next.js projects with root directories `apps/api` and `apps/web`. Set `API_ORIGIN` in the web project's build environment to the API project's reachable HTTPS origin. Configure `AUTH_URL` on the API project with the public web origin. Register that origin and its `/api/auth/callback/google` URL with Google.
+Point the tunnel's public hostname at `http://localhost:3000`. Set `AUTH_URL` in `apps/api/.env` to `https://your-domain.example`, and register `https://your-domain.example/api/auth/callback/google` as a redirect URI in Google Cloud.

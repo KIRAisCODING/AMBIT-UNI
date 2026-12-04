@@ -3,7 +3,7 @@ import {
   TrendingUp, Sparkles, AlertCircle, Calendar, Check, X, 
   Folder, BookOpen, Briefcase, Clock, Flame, Compass, ChevronDown, CheckCircle2
 } from 'lucide-react';
-import { BrainItem, Habit, AreaHierarchy } from '../types';
+import { BrainItem, Habit, AreaHierarchy, ActiveProjectMetric, AttentionAlert, NextWeekSuggestion } from '../types';
 import { useAnalytics } from '../hooks/useAnalytics';
 
 interface AnalyticsViewProps {
@@ -41,14 +41,6 @@ export default function AnalyticsView({
   
   const { analyticsData } = useAnalytics(timeRange);
   
-  // Custom interactive state for real blockers (we do not use simulated blockers anymore)
-  const [simulatedBlockers, setSimulatedBlockers] = useState<any[]>([]);
-
-  // Handle simulated blocker complete
-  const handleSimulatedComplete = (id: string) => {
-    setSimulatedBlockers(prev => prev.filter(b => b.id !== id));
-  };
-
   // Extract active Areas
   const activeAreas = hierarchy && hierarchy.length > 0 
     ? hierarchy.map(a => a.name) 
@@ -138,33 +130,54 @@ export default function AnalyticsView({
   // Interactive tooltip state for Momentum Chart
   const [hoveredPoint, setHoveredPoint] = useState<typeof chartPoints[0] | null>(null);
 
+  function projectTasks(project: { id?: string; name: string; areaName?: string | null }) {
+    const nodes = hierarchy
+      .filter((area) => !project.areaName || area.name === project.areaName)
+      .flatMap((area) => area.projects);
+    const node = nodes.find((candidate) =>
+      project.id ? candidate.id === project.id : candidate.name === project.name
+    );
+    return items.filter((item) => {
+      if (item.type !== 'Task' || item.status === 'CANCELLED') return false;
+      if (item.subProjectId && node?.subProjects.some((child) => child.id === item.subProjectId)) return true;
+      if (item.projectId && project.id) return item.projectId === project.id;
+      return item.projectName === project.name ||
+        (typeof item.project === 'string' && item.project === project.name);
+    });
+  }
+
   // CARD 3: ACTIVE PROJECTS CALCULATIONS
-  const getActiveProjects = () => {
-    const projectsList: { name: string; pct: number; total: number }[] = [];
+  const getActiveProjects = (): ActiveProjectMetric[] => {
+    const projectsList: ActiveProjectMetric[] = [];
     
     // Scan hierarchy for projects
     hierarchy.forEach(area => {
       area.projects.forEach(proj => {
-        const projTasks = items.filter(it => it.project === proj.name && it.type === 'Task');
+        const projTasks = projectTasks({ ...proj, areaName: area.name });
         const completed = projTasks.filter(it => it.completed).length;
+        const openTasks = projTasks.filter(it => !it.completed).length;
         const pct = projTasks.length > 0 ? Math.round((completed / projTasks.length) * 100) : 0;
         projectsList.push({
+          id: proj.id,
           name: proj.name,
           pct,
-          total: projTasks.length
+          total: projTasks.length,
+          hasTasks: projTasks.length > 0,
+          openTasks,
+          areaName: area.name,
         });
       });
     });
 
-    return projectsList.filter(p => p.total > 0).slice(0, 3);
+    return projectsList.slice(0, 3);
   };
 
-  const activeProjects = analyticsData?.activeProjects || getActiveProjects();
+  const activeProjects: ActiveProjectMetric[] = analyticsData?.activeProjects || getActiveProjects();
 
   // CARD 4: WHY AM I STUCK? CALCULATIONS
-  // Find project with lowest completion percentage > 0 and has incomplete tasks
+  // Find project with lowest completion percentage that still has open work
   const getStuckProject = () => {
-    const candidates = activeProjects.filter(p => p.pct < 100);
+    const candidates = activeProjects.filter(p => p.total > 0 && p.pct < 100);
     // Find candidate with lowest percentage
     if (candidates.length > 0) {
       const sorted = [...candidates].sort((a, b) => a.pct - b.pct);
@@ -175,35 +188,9 @@ export default function AnalyticsView({
 
   const stuckProject = getStuckProject();
 
-  // Get real blocking tasks from items inside this project
-  const getBlockingTasks = () => {
-    if (!stuckProject) return [];
-    const realTasks = items.filter(it => 
-      it.project?.toLowerCase() === stuckProject.name.toLowerCase() && 
-      it.type === 'Task' && 
-      !it.completed
-    ).map(t => ({ id: t.id, content: t.content, isReal: true }));
-
-    return realTasks.slice(0, 3);
-  };
-
-  const blockingTasks = getBlockingTasks();
-
-  const handleCompleteBlocker = (id: string, isReal: boolean) => {
-    if (isReal) {
-      if (onToggleComplete) onToggleComplete(id);
-    } else {
-      handleSimulatedComplete(id);
-    }
-  };
-
-  const handleDismissBlocker = (id: string, isReal: boolean) => {
-    if (isReal) {
-      if (onDeleteItem) onDeleteItem(id);
-    } else {
-      handleSimulatedComplete(id); // remove from simulated
-    }
-  };
+  const blockingTasks = stuckProject
+    ? projectTasks(stuckProject).filter((task) => !task.completed).slice(0, 3)
+    : [];
 
   // CARD 5: HABIT CONSISTENCY (GitHub contribution heatmap)
   const getHeatmapWeeks = () => {
@@ -324,70 +311,52 @@ export default function AnalyticsView({
   const thisWeek = getThisWeekCalculated();
 
   // CARD 8: ATTENTION REQUIRED CALCULATIONS
-  const getAttentionRequiredAlerts = () => {
-    const alerts: { type: string; title: string; desc: string; days: number; area: string }[] = [];
-
-    // 1. Inactive Projects
-    // Check if any active projects have 0% progress and need focus
-    const coldProjects = activeProjects.filter(p => p.pct === 0);
-    coldProjects.forEach(cp => {
-      alerts.push({
-        type: 'Inactive Project',
-        title: cp.name,
-        desc: `No completed work recently`,
-        days: 14,
-        area: 'Work'
-      });
-    });
-
-    // 2. Missed habits
-    // Check if any habits have 0 current streak but had high longest streaks
-    const missedHabits = habits.filter(h => h.streak === 0 && (h.longestStreak || 0) > 3);
-    missedHabits.forEach(mh => {
-      const areaName: string = typeof mh.area === 'string'
-        ? mh.area
-        : (mh.area && typeof mh.area === 'object' ? mh.area.name : 'Personal');
-      alerts.push({
-        type: 'Missed Habit',
-        title: mh.name,
-        desc: `Streak broken. Longest: ${mh.longestStreak} days`,
-        days: 4,
-        area: areaName
-      });
-    });
-
-    return alerts.slice(0, 3);
+  // The server derives dormancy from persisted project/task activity with a
+  // 7-day threshold. It already excludes on-hold/fresh/empty Projects and
+  // supplies true ages and Area names, so we prefer that data directly.
+  const getAttentionRequiredAlerts = (): AttentionAlert[] => {
+    if (analyticsData?.attentionAlerts) return analyticsData.attentionAlerts;
+    return [];
   };
 
-  const attentionAlerts = getAttentionRequiredAlerts();
+  const attentionAlerts: AttentionAlert[] = getAttentionRequiredAlerts();
 
   // CARD 9: NEXT WEEK SUGGESTIONS
-  const getSuggestions = () => {
-    const suggestions: { action: string; item: string }[] = [];
+  // The server returns deduplicated, work-grounded suggestions. The local
+  // fallback mirrors the dedupe rules using only the data available client-side.
+  const getSuggestions = (): NextWeekSuggestion[] => {
+    if (analyticsData?.nextWeekSuggestions) return analyticsData.nextWeekSuggestions;
 
-    // If unassigned ideas count is high
+    const suggestions: NextWeekSuggestion[] = [];
+    const seenKeys = new Set<string>();
+
+    if (stuckProject) {
+      const key = `project:${stuckProject.id || stuckProject.name}`;
+      suggestions.push({
+        action: 'Resume Project',
+        item: `Continue ${stuckProject.name} — ${stuckProject.pct}% complete`,
+        key,
+      });
+      seenKeys.add(key);
+    }
+
+    attentionAlerts.forEach(alert => {
+      if (alert.key && seenKeys.has(alert.key)) return;
+      suggestions.push({
+        action: alert.type === 'Inactive Project' ? 'Revisit Cold Project' : 'Restart Habit',
+        item: `${alert.title} — ${alert.days} days since last activity`,
+        key: alert.key,
+      });
+      if (alert.key) seenKeys.add(alert.key);
+    });
+
     if (unassignedCount > 8) {
       suggestions.push({
         action: 'Organize Inbox',
-        item: `Review and category-file ${unassignedCount} unassigned thoughts`
+        item: `Review and file ${unassignedCount} unassigned thoughts`,
+        key: 'inbox',
       });
     }
-
-    // Add suggestions based on stuck project
-    if (stuckProject) {
-      suggestions.push({
-        action: 'Resume Project',
-        item: `Continue work on stuck project: ${stuckProject.name}`
-      });
-    }
-
-    // Add suggestions based on attention required
-    attentionAlerts.forEach(alert => {
-      suggestions.push({
-        action: 'Suggested Focus',
-        item: `Address overdue focus in ${alert.title}`
-      });
-    });
 
     return suggestions.slice(0, 4);
   };
@@ -455,24 +424,30 @@ export default function AnalyticsView({
             </p>
 
             <div className="space-y-5">
-              {activeAreas.map((area, idx) => {
-                const pct = getAreaProgress(area);
-                return (
-                  <div key={area} className="group/item">
-                    <div className="flex justify-between items-baseline text-xs font-bold text-[#1b1c1c] dark:text-white mb-2">
-                      <span className="tracking-tight">{area}</span>
-                      <span className="font-mono text-[11px] opacity-70 group-hover/item:opacity-100 transition-opacity">{pct}%</span>
+              {hierarchy.length === 0 && !Object.values(analyticsData?.areaProgress ?? {}).some(v => v > 0) ? (
+                <div className="py-6 text-center rounded-2xl border border-dashed border-[#efeded] dark:border-zinc-800 text-xs font-semibold text-secondary">
+                  No Areas or completed work yet. Create an Area and add a Task to see your life-focus balance here.
+                </div>
+              ) : (
+                activeAreas.map((area, idx) => {
+                  const pct = getAreaProgress(area);
+                  return (
+                    <div key={area} className="group/item">
+                      <div className="flex justify-between items-baseline text-xs font-bold text-[#1b1c1c] dark:text-white mb-2">
+                        <span className="tracking-tight">{area}</span>
+                        <span className="font-mono text-[11px] opacity-70 group-hover/item:opacity-100 transition-opacity">{pct}%</span>
+                      </div>
+                      {/* Horizontal progress bar */}
+                      <div className="w-full bg-[#efeded]/60 dark:bg-zinc-800/40 h-3.5 rounded-full overflow-hidden p-[2px]">
+                        <div
+                          className="bg-[#1b1c1c] dark:bg-white h-full rounded-full transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                          style={{ width: isMounted ? `${pct}%` : '0%' }}
+                        />
+                      </div>
                     </div>
-                    {/* Horizontal progress bar */}
-                    <div className="w-full bg-[#efeded]/60 dark:bg-zinc-800/40 h-3.5 rounded-full overflow-hidden p-[2px]">
-                      <div 
-                        className="bg-[#1b1c1c] dark:bg-white h-full rounded-full transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                        style={{ width: isMounted ? `${pct}%` : '0%' }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -491,6 +466,12 @@ export default function AnalyticsView({
             <p className="text-[11px] text-secondary font-medium mb-6">
               Score of routine habit actions. Daily squares darken as total habit check-ins rise.
             </p>
+
+            {habits.length === 0 && Object.keys(analyticsData?.habitHeatmap ?? {}).length === 0 && (
+              <div className="mb-4 px-3 py-2 rounded-xl bg-[#f5f3f3]/60 dark:bg-zinc-800/30 text-[10px] font-semibold text-secondary">
+                No Habits yet. Add a Habit and check in to fill this consistency map.
+              </div>
+            )}
 
             {/* Heatmap Grid Wrapper */}
             <div className="overflow-x-auto hide-scrollbar -mx-2 px-2 py-1">
@@ -530,7 +511,7 @@ export default function AnalyticsView({
                         const formattedDate = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
                         
                         return (
-                          <div 
+                          <div
                             key={rowIdx}
                             className={`w-full aspect-square rounded-[3px] transition-colors duration-500 cursor-pointer ${
                               isFuture ? 'bg-neutral-100/30 dark:bg-zinc-900/10' : getSquareColorClass(count)
@@ -574,6 +555,12 @@ export default function AnalyticsView({
             <p className="text-[11px] text-secondary font-medium mb-6">
               Summary of recent cognitive capture and execution metrics.
             </p>
+
+            {thisWeek.completedTasks === 0 && (analyticsData?.thisWeekMetrics?.createdThisWeek ?? 0) === 0 && habits.length === 0 && (
+              <div className="mb-4 px-3 py-2 rounded-xl bg-[#f5f3f3]/60 dark:bg-zinc-800/30 text-[10px] font-semibold text-secondary">
+                A fresh workspace so far. Complete a Task or check in a Habit to populate this week's summary.
+              </div>
+            )}
 
             <div className="space-y-4">
               {[
@@ -653,6 +640,12 @@ export default function AnalyticsView({
             <p className="text-[11px] text-secondary font-medium mb-4">
               Task completions rate showing overall productivity waves.
             </p>
+
+            {momentumData.every(d => d.count === 0) && (
+              <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f3f3]/60 dark:bg-zinc-800/30 text-[10px] font-semibold text-secondary">
+                No completed tasks in this range yet. Complete a Task to start plotting your momentum.
+              </div>
+            )}
 
             {/* Smooth SVG spline chart */}
             <div className="relative h-[160px] w-full" id="momentum-svg-container">
@@ -832,7 +825,7 @@ export default function AnalyticsView({
                   >
                     <div className="flex-1 min-w-0 pr-3">
                       <span className="text-[9px] font-bold font-mono uppercase tracking-wider text-rose-500 dark:text-rose-400">
-                        {alert.type}
+                        {alert.type}{alert.area ? ` · ${alert.area}` : ''}
                       </span>
                       <h4 className="text-xs font-bold text-[#1b1c1c] dark:text-white truncate mt-0.5">
                         {alert.title}
@@ -880,16 +873,27 @@ export default function AnalyticsView({
 
             {/* Clean horizontal layout */}
             <div className="grid grid-cols-3 gap-4" id="active-projects-grid">
-              {activeProjects.map((p, idx) => (
-                <div key={idx} className="flex flex-col items-center text-center p-3 rounded-2xl bg-[#f5f3f3]/40 dark:bg-zinc-800/20 border border-[#efeded]/20 dark:border-zinc-800/20 group/proj">
-                  <span className="text-[22px] font-extrabold font-headline text-[#1b1c1c] dark:text-white tracking-tight group-hover/proj:scale-105 transition-transform duration-300">
-                    {p.pct}%
-                  </span>
-                  <span className="text-[10px] font-bold text-[#747878] dark:text-neutral-400 truncate w-full mt-1 px-1 tracking-tight">
-                    {p.name}
-                  </span>
+              {activeProjects.length === 0 ? (
+                <div className="col-span-3 py-6 text-center rounded-2xl border border-dashed border-[#efeded] dark:border-zinc-800 text-xs font-semibold text-secondary">
+                  No active Projects yet. Create a Project to track completion progress.
                 </div>
-              ))}
+              ) : (
+                activeProjects.slice(0, 3).map((p, idx) => (
+                  <div key={p.id || idx} className="flex flex-col items-center text-center p-3 rounded-2xl bg-[#f5f3f3]/40 dark:bg-zinc-800/20 border border-[#efeded]/20 dark:border-zinc-800/20 group/proj">
+                    <span className="text-[22px] font-extrabold font-headline text-[#1b1c1c] dark:text-white tracking-tight group-hover/proj:scale-105 transition-transform duration-300">
+                      {p.total > 0 ? `${p.pct}%` : 'No tasks'}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#747878] dark:text-neutral-400 truncate w-full mt-1 px-1 tracking-tight">
+                      {p.name}
+                    </span>
+                    {p.total > 0 && (
+                      <span className="text-[9px] font-mono text-[#747878] dark:text-neutral-500 mt-0.5">
+                        {p.total} task{p.total === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -955,16 +959,18 @@ export default function AnalyticsView({
                     {/* Action circular pill buttons */}
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <button
-                        onClick={() => handleCompleteBlocker(task.id, task.isReal)}
+                        onClick={() => onToggleComplete?.(task.id)}
                         className="p-1.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-full text-emerald-500 dark:text-emerald-400 hover:scale-110 active:scale-95 transition-all"
                         title="Mark Blocker as Complete"
                       >
                         <Check size={14} strokeWidth={3} />
                       </button>
                       <button
-                        onClick={() => handleDismissBlocker(task.id, task.isReal)}
+                        onClick={() => {
+                          if (window.confirm("Delete this task?")) onDeleteItem?.(task.id);
+                        }}
                         className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white hover:scale-110 active:scale-95 transition-all"
-                        title="Dismiss Blocker"
+                        title="Delete task"
                       >
                         <X size={14} strokeWidth={3} />
                       </button>

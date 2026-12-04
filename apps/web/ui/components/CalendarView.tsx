@@ -51,71 +51,10 @@ export default function CalendarView() {
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [schedulingTaskId, setSchedulingTaskId] = useState<string | null>(null);
 
-  // Month navigation bounds
+  // Month navigation helpers
   const paddedMonth = String(currentMonthIdx + 1).padStart(2, '0');
-  const monthStart = `${currentYear}-${paddedMonth}-01`;
   const nextMonthIdx = currentMonthIdx === 11 ? 0 : currentMonthIdx + 1;
   const nextMonthYear = currentMonthIdx === 11 ? currentYear + 1 : currentYear;
-  const daysInCurMonth = new Date(currentYear, currentMonthIdx + 1, 0).getDate();
-  const monthEnd = `${currentYear}-${paddedMonth}-${String(daysInCurMonth).padStart(2, '0')}`;
-
-  // Hook integration
-  const {
-    calendarData,
-    isLoading,
-    scheduleTask,
-    toggleTaskComplete,
-    toggleHabitDay,
-    refreshCalendar,
-  } = useCalendar(monthStart, monthEnd);
-
-  const monthName = new Date(currentYear, currentMonthIdx, 1).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
-
-  const handlePrev = () => {
-    if (viewMode === 'month') {
-      if (currentMonthIdx === 0) {
-        setCurrentMonthIdx(11);
-        setCurrentYear((prev) => prev - 1);
-      } else {
-        setCurrentMonthIdx((prev) => prev - 1);
-      }
-    } else {
-      setSelectedDateStr((prev) => addDays(prev, -7));
-    }
-  };
-
-  const handleNext = () => {
-    if (viewMode === 'month') {
-      if (currentMonthIdx === 11) {
-        setCurrentMonthIdx(0);
-        setCurrentYear((prev) => prev + 1);
-      } else {
-        setCurrentMonthIdx((prev) => prev + 1);
-      }
-    } else {
-      setSelectedDateStr((prev) => addDays(prev, 7));
-    }
-  };
-
-  const handleGoToday = () => {
-    setCurrentYear(today.getFullYear());
-    setCurrentMonthIdx(today.getMonth());
-    setSelectedDateStr(todayStr);
-  };
-
-  // Convert dueDate timestamp to local YYYY-MM-DD string
-  const getTaskLocalDueDate = (dueDate: string | null): string | null => {
-    if (!dueDate) return null;
-    try {
-      const d = new Date(dueDate);
-      return toLocalDateString(d);
-    } catch {
-      return dueDate.split('T')[0];
-    }
-  };
 
   // 1. Build Monday-First Month Grid
   const calendarGrid = [];
@@ -170,6 +109,73 @@ export default function CalendarView() {
       dayName: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i],
     };
   });
+
+  // Request exactly the dates the grid is currently showing:
+  // month view -> the padded month grid; week view -> the visible Monday-Sunday week.
+  const visibleStart =
+    viewMode === 'month' ? calendarGrid[0].dateStr : weekMondayStr;
+  const visibleEnd =
+    viewMode === 'month'
+      ? calendarGrid[calendarGrid.length - 1].dateStr
+      : weekDays[6].dateStr;
+
+  // Hook integration
+  const {
+    calendarData,
+    isLoading,
+    scheduleTask,
+    toggleTaskComplete,
+    toggleHabitDay,
+    refreshCalendar,
+  } = useCalendar(visibleStart, visibleEnd);
+
+  const monthName = new Date(currentYear, currentMonthIdx, 1).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const handlePrev = () => {
+    if (viewMode === 'month') {
+      if (currentMonthIdx === 0) {
+        setCurrentMonthIdx(11);
+        setCurrentYear((prev) => prev - 1);
+      } else {
+        setCurrentMonthIdx((prev) => prev - 1);
+      }
+    } else {
+      setSelectedDateStr((prev) => addDays(prev, -7));
+    }
+  };
+
+  const handleNext = () => {
+    if (viewMode === 'month') {
+      if (currentMonthIdx === 11) {
+        setCurrentMonthIdx(0);
+        setCurrentYear((prev) => prev + 1);
+      } else {
+        setCurrentMonthIdx((prev) => prev + 1);
+      }
+    } else {
+      setSelectedDateStr((prev) => addDays(prev, 7));
+    }
+  };
+
+  const handleGoToday = () => {
+    setCurrentYear(today.getFullYear());
+    setCurrentMonthIdx(today.getMonth());
+    setSelectedDateStr(todayStr);
+  };
+
+  // Convert dueDate timestamp to local YYYY-MM-DD string
+  const getTaskLocalDueDate = (dueDate: string | null): string | null => {
+    if (!dueDate) return null;
+    try {
+      const d = new Date(dueDate);
+      return toLocalDateString(d);
+    } catch {
+      return dueDate.split('T')[0];
+    }
+  };
 
   // Extract tasks and logs from calendarData
   const allTasks = calendarData?.tasks || [];

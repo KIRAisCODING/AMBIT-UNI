@@ -1,7 +1,11 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { HabitFrequency } from "@prisma/client";
+import { HabitFrequency, Prisma } from "@prisma/client";
 import { mapHabitToResponse } from "@/lib/habitUtils";
+import {
+  parseWeekdaysInput,
+  serializeHabitDescription,
+} from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime, toUtcStartOfDay } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
@@ -23,7 +27,7 @@ export async function GET(req: Request) {
     const archivedParam = searchParams.get("archived");
     const includeArchivedParam = searchParams.get("includeArchived");
 
-    const where: any = { userId };
+    const where: Prisma.HabitWhereInput = { userId };
 
     if (archivedParam === "true") {
       where.archivedAt = { not: null };
@@ -51,13 +55,15 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "desc" },
     });
 
-    const mapped = habits.map((h: any) =>
+    const mapped = habits.map((h) =>
       mapHabitToResponse(h, { timeZone })
     );
 
     return NextResponse.json(mapped);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -118,6 +124,15 @@ export async function POST(req: Request) {
     }
     const frequency = rawFreq as HabitFrequency;
 
+    // Selected weekdays (optional, WEEKLY only). Malformed input is rejected
+    // before any record is written.
+    const weekdayInput = parseWeekdaysInput(body.weekdays);
+    if (weekdayInput.error) {
+      return NextResponse.json({ error: weekdayInput.error }, { status: 400 });
+    }
+    const weekdays = frequency === HabitFrequency.WEEKLY ? weekdayInput.weekdays : null;
+    const storedDescription = serializeHabitDescription(description, weekdays);
+
     // Validate TargetDaysPerWeek
     let targetDaysPerWeek: number | null = null;
     if (frequency === HabitFrequency.WEEKLY) {
@@ -132,6 +147,10 @@ export async function POST(req: Request) {
         targetDaysPerWeek = parsed;
       } else {
         targetDaysPerWeek = 3; // Default 3 days/week
+      }
+      // Selection defines exactly which days are due.
+      if (weekdays && weekdays.length > 0) {
+        targetDaysPerWeek = weekdays.length;
       }
     }
 
@@ -188,7 +207,7 @@ export async function POST(req: Request) {
       data: {
         userId,
         name: body.name.trim(),
-        description,
+        description: storedDescription,
         frequency,
         targetDaysPerWeek,
         startDate,
@@ -202,7 +221,9 @@ export async function POST(req: Request) {
 
     const mapped = mapHabitToResponse(habit, { timeZone });
     return NextResponse.json(mapped, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

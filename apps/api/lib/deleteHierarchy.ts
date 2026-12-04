@@ -44,53 +44,60 @@ export async function deleteArea(
   userId: string,
   areaId: string
 ): Promise<DeleteAreaResult> {
-  // 1. Verify existence and ownership
-  const existingArea = await prisma.area.findFirst({
-    where: { id: areaId, userId },
-  });
+  return prisma.$transaction(async (tx) => {
+    // 1. Lock the owner-scoped parent row before inspecting children.
+    // The parameterized FOR UPDATE lock blocks concurrent child inserts
+    // (which need a FK KEY SHARE lock on this row) until the check and
+    // delete commit, so the emptiness guardrail cannot be bypassed.
+    const lockedAreas = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "Area"
+      WHERE "id" = ${areaId} AND "userId" = ${userId}
+      FOR UPDATE
+    `;
 
-  if (!existingArea) {
+    if (lockedAreas.length === 0) {
+      return {
+        success: false,
+        error: "Area not found or access denied",
+        code: "NOT_FOUND",
+      };
+    }
+
+    // 2. Count all associated objects within the same transaction
+    const [projectCount, taskCount, noteCount, habitCount] = await Promise.all([
+      tx.project.count({ where: { areaId, userId } }),
+      tx.task.count({ where: { areaId, userId } }),
+      tx.note.count({ where: { areaId, userId } }),
+      tx.habit.count({ where: { areaId, userId } }),
+    ]);
+
+    const totalChildren = projectCount + taskCount + noteCount + habitCount;
+
+    if (totalChildren > 0) {
+      return {
+        success: false,
+        error:
+          "Cannot delete Area: Area contains existing items. Please reassign or remove all projects, tasks, notes, and habits before deleting this area.",
+        code: "AREA_NOT_EMPTY",
+        counts: {
+          projects: projectCount,
+          tasks: taskCount,
+          notes: noteCount,
+          habits: habitCount,
+        },
+      };
+    }
+
+    // 3. Atomically delete the empty area while still holding the lock
+    await tx.area.delete({
+      where: { id: areaId },
+    });
+
     return {
-      success: false,
-      error: "Area not found or access denied",
-      code: "NOT_FOUND",
+      success: true,
+      deletedId: areaId,
     };
-  }
-
-  // 2. Count all associated objects in parallel
-  const [projectCount, taskCount, noteCount, habitCount] = await Promise.all([
-    prisma.project.count({ where: { areaId, userId } }),
-    prisma.task.count({ where: { areaId, userId } }),
-    prisma.note.count({ where: { areaId, userId } }),
-    prisma.habit.count({ where: { areaId, userId } }),
-  ]);
-
-  const totalChildren = projectCount + taskCount + noteCount + habitCount;
-
-  if (totalChildren > 0) {
-    return {
-      success: false,
-      error:
-        "Cannot delete Area: Area contains existing items. Please reassign or remove all projects, tasks, notes, and habits before deleting this area.",
-      code: "AREA_NOT_EMPTY",
-      counts: {
-        projects: projectCount,
-        tasks: taskCount,
-        notes: noteCount,
-        habits: habitCount,
-      },
-    };
-  }
-
-  // 3. Atomically delete empty area
-  await prisma.area.delete({
-    where: { id: areaId },
   });
-
-  return {
-    success: true,
-    deletedId: areaId,
-  };
 }
 
 /**

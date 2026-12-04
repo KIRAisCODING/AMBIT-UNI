@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { CalendarResponse } from '../types';
 import { apiClient } from '../lib/apiClient';
 import { useQueryCoordinator, useQuerySubscriber } from '../context/QueryCoordinator';
@@ -9,32 +9,33 @@ export function useCalendar(initialStart?: string, initialEnd?: string) {
   const [error, setError] = useState<string | null>(null);
   const { invalidateQueries } = useQueryCoordinator();
 
-  const fetchCalendar = useCallback(async (start?: string, end?: string) => {
+  const currentRange = useRef({ start: initialStart, end: initialEnd });
+  const requestVersion = useRef(0);
+  const fetchCalendar = useCallback(async () => {
+    const version = ++requestVersion.current;
     try {
       setIsLoading(true);
       setError(null);
-      const params: any = {};
-      if (start) params.start = start;
-      if (end) params.end = end;
-
-      const data = await apiClient.get<CalendarResponse>('/api/calendar', { params });
-      setCalendarData(data);
-    } catch (err: any) {
-      console.error('Error fetching calendar commitments:', err);
-      setError(err.message || 'Failed to fetch calendar');
+      const data = await apiClient.get<CalendarResponse>('/api/calendar', {
+        params: currentRange.current,
+      });
+      if (version === requestVersion.current) setCalendarData(data);
+    } catch (error) {
+      if (version === requestVersion.current) {
+        console.error('Error fetching calendar commitments:', error);
+        setError(error instanceof Error ? error.message : 'Failed to fetch calendar');
+      }
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchCalendar(initialStart, initialEnd);
+    currentRange.current = { start: initialStart, end: initialEnd };
+    void fetchCalendar();
   }, [fetchCalendar, initialStart, initialEnd]);
 
-  // Subscribe to external cache invalidations
-  useQuerySubscriber('calendar', () => {
-    fetchCalendar(calendarData?.startDate || initialStart, calendarData?.endDate || initialEnd);
-  });
+  useQuerySubscriber('calendar', fetchCalendar);
 
   // Schedule or Reschedule a Task (Updates scheduledDate only, leaving dueDate untouched)
   const scheduleTask = async (taskId: string, scheduledDate: string | null) => {
@@ -56,7 +57,7 @@ export function useCalendar(initialStart?: string, initialEnd?: string) {
         });
       }
       invalidateQueries(['tasks', 'dashboard']);
-      await fetchCalendar(calendarData?.startDate, calendarData?.endDate);
+      await fetchCalendar();
     } catch (err) {
       console.error('Error in scheduleTask:', err);
       throw err;
@@ -69,9 +70,7 @@ export function useCalendar(initialStart?: string, initialEnd?: string) {
     try {
       await apiClient.patch(`/api/tasks/${taskId}`, { status: newStatus });
       invalidateQueries(['tasks', 'dashboard', 'analytics']);
-      if (calendarData) {
-        await fetchCalendar(calendarData.startDate, calendarData.endDate);
-      }
+      await fetchCalendar();
     } catch (err) {
       console.error('Error toggling task completion from calendar:', err);
       throw err;
@@ -83,9 +82,7 @@ export function useCalendar(initialStart?: string, initialEnd?: string) {
     try {
       await apiClient.post(`/api/habits/${habitId}/toggle`, { date: dateStr });
       invalidateQueries(['habits', 'dashboard', 'analytics']);
-      if (calendarData) {
-        await fetchCalendar(calendarData.startDate, calendarData.endDate);
-      }
+      await fetchCalendar();
     } catch (err) {
       console.error('Error toggling habit day from calendar:', err);
       throw err;

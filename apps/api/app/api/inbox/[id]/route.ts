@@ -1,7 +1,11 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { CaptureStatus } from "@prisma/client";
+import { CaptureStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import {
+  normalizeCaptureIntent,
+  serializeCapture,
+} from "@/app/api/inbox/captureIntent";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -23,22 +27,11 @@ export async function GET(
       return NextResponse.json({ error: "Capture not found" }, { status: 404 });
     }
 
-    return NextResponse.json({
-      id: capture.id,
-      content: capture.content,
-      rawContent: capture.content,
-      status: capture.status,
-      promotedType: capture.promotedType,
-      promotedId: capture.promotedId,
-      trashedAt: capture.trashedAt,
-      createdAt: capture.createdAt.toISOString(),
-      updatedAt: capture.updatedAt.toISOString(),
-      type: "Task",
-      assignment: "later",
-      tags: [],
-    });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(serializeCapture(capture));
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -61,7 +54,7 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => ({}));
-    const updateData: any = {};
+    const updateData: Prisma.CaptureUncheckedUpdateInput = {};
 
     if (body.content !== undefined || body.rawContent !== undefined) {
       const content = String(body.content || body.rawContent || "").trim();
@@ -72,6 +65,15 @@ export async function PATCH(
         );
       }
       updateData.content = content;
+    }
+
+    // Optional intent survives inline edits; omitted type leaves intent intact.
+    if (body.type !== undefined) {
+      const intent = normalizeCaptureIntent(body.type);
+      if (!intent.ok) {
+        return NextResponse.json({ error: intent.error }, { status: 400 });
+      }
+      updateData.intendedType = intent.value;
     }
 
     if (body.status !== undefined) {
@@ -90,22 +92,11 @@ export async function PATCH(
       data: updateData,
     });
 
-    return NextResponse.json({
-      id: updated.id,
-      content: updated.content,
-      rawContent: updated.content,
-      status: updated.status,
-      promotedType: updated.promotedType,
-      promotedId: updated.promotedId,
-      trashedAt: updated.trashedAt,
-      createdAt: updated.createdAt.toISOString(),
-      updatedAt: updated.updatedAt.toISOString(),
-      type: "Task",
-      assignment: "later",
-      tags: [],
-    });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(serializeCapture(updated));
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -161,7 +152,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus, Priority } from "@prisma/client";
+import { TaskStatus, Priority, Prisma } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import {
   isValidDateOnly,
@@ -12,7 +12,18 @@ import {
 } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
 
-export function mapTaskToResponse(task: any) {
+export type TaskWithResponseRelations = Prisma.TaskGetPayload<{
+  include: {
+    area: true;
+    project: { include: { area: true } };
+    subProject: { include: { project: { include: { area: true } } } };
+    tags: true;
+  };
+}>;
+
+export type TaskResponse = ReturnType<typeof mapTaskToResponse>;
+
+export function mapTaskToResponse(task: TaskWithResponseRelations) {
   const areaName =
     task.area?.name ||
     task.project?.area?.name ||
@@ -49,7 +60,7 @@ export function mapTaskToResponse(task: any) {
     area: areaName,
     project: projectName,
     subProject: subProjectName,
-    tags: Array.isArray(task.tags) ? task.tags.map((t: any) => t.name) : [],
+    tags: Array.isArray(task.tags) ? task.tags.map((t) => t.name) : [],
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
     type: "Task",
@@ -76,7 +87,7 @@ export async function GET(req: Request) {
 
     const unassignedParam = searchParams.get("unassigned");
 
-    const where: any = {
+    const where: Prisma.TaskWhereInput = {
       userId,
       archivedAt: null,
     };
@@ -164,12 +175,12 @@ export async function GET(req: Request) {
       const next7DaysStr = addDaysToDateOnly(userToday, 7);
       const endOfNext7Days = toUtcEndOfDay(next7DaysStr, timeZone);
 
-      const overdue: any[] = [];
-      const today: any[] = [];
-      const next7Days: any[] = [];
-      const later: any[] = [];
-      const backlog: any[] = [];
-      const completed: any[] = [];
+      const overdue: TaskResponse[] = [];
+      const today: TaskResponse[] = [];
+      const next7Days: TaskResponse[] = [];
+      const later: TaskResponse[] = [];
+      const backlog: TaskResponse[] = [];
+      const completed: TaskResponse[] = [];
 
       for (const t of mappedTasks) {
         if (t.status === TaskStatus.COMPLETED || t.status === TaskStatus.CANCELLED) {
@@ -206,8 +217,10 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json(mappedTasks);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -262,8 +275,14 @@ export async function POST(req: Request) {
     if (rawDueDate) {
       try {
         dueDate = parseISODateTime(rawDueDate);
-      } catch (err: any) {
-        return NextResponse.json({ error: err.message }, { status: 400 });
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error ? err.message : "Invalid dueDate value.",
+          },
+          { status: 400 }
+        );
       }
     }
 
@@ -305,7 +324,10 @@ export async function POST(req: Request) {
     // Tags
     const tagNames: string[] = Array.isArray(body.tags)
       ? body.tags
-          .filter((t: any) => typeof t === "string" && t.trim())
+          .filter(
+            (t: unknown): t is string =>
+              typeof t === "string" && t.trim().length > 0
+          )
           .map((t: string) => t.trim().toLowerCase())
       : [];
 
@@ -364,7 +386,9 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json(mapTaskToResponse(task), { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

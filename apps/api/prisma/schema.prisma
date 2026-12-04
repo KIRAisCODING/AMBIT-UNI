@@ -44,6 +44,13 @@ enum PromotedType {
   PROJECT
 }
 
+// Optional, user-declared capture intent (three triage targets only).
+enum CaptureIntent {
+  TASK
+  NOTE
+  HABIT
+}
+
 enum ProjectStatus {
   PLANNING
   ACTIVE
@@ -160,6 +167,7 @@ model Capture {
   userId       String
   content      String        @db.Text
   status       CaptureStatus @default(INBOX)
+  intendedType CaptureIntent?
   promotedType PromotedType?
   promotedId   String?
   trashedAt    DateTime?

@@ -12,7 +12,7 @@ process.env.NODE_ENV = 'test';
 
 // Load backend .env and target isolated test database ambit_test_db
 const envPath = path.join(__dirname, '../apps/api/.env');
-if (fs.existsSync(envPath)) {
+if (!process.env.DIRECT_URL && fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
     const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
@@ -247,6 +247,12 @@ async function runMilestone25Suite() {
     assert(blockedBody1.code === 'AREA_NOT_EMPTY', '2.1 Rejection code is AREA_NOT_EMPTY');
     assert(blockedBody1.counts.projects === 1, '2.1 Accurately reports 1 project');
 
+    // 2.1b A rejected deletion must leave the Area and its children untouched
+    const areaAfterBlock = await prisma.area.findUnique({ where: { id: areaA1.id } });
+    const projectAfterBlock = await prisma.project.findUnique({ where: { id: projGuard.id } });
+    assert(areaAfterBlock !== null, '2.1 Blocked deletion preserves the Area row');
+    assert(projectAfterBlock !== null, '2.1 Blocked deletion preserves the child Project row');
+
     // Clean up project
     await prisma.project.delete({ where: { id: projGuard.id } });
 
@@ -429,6 +435,135 @@ async function runMilestone25Suite() {
     assert(singleProjData.progress.totalCount === 2, '3.6 Total tasks count: 2');
     assert(singleProjData.progress.completedCount === 1, '3.6 Completed tasks count: 1');
     assert(singleProjData.progress.progressPct === 50, '3.6 Progress percentage: 50%');
+
+    // 3.7 Progress includes descendant Subproject Tasks (single-placement hierarchy)
+    const progressProj = await prisma.project.create({
+      data: {
+        userId: userA.id,
+        areaId: areaA2.id,
+        name: 'Descendant Progress Project',
+      },
+    });
+    const progressSub = await prisma.subProject.create({
+      data: {
+        userId: userA.id,
+        projectId: progressProj.id,
+        name: 'Phase 2',
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        projectId: progressProj.id,
+        title: 'Direct Completed',
+        status: TaskStatus.COMPLETED,
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        projectId: progressProj.id,
+        title: 'Direct Open',
+        status: TaskStatus.TODO,
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        subProjectId: progressSub.id,
+        title: 'Subproject Completed',
+        status: TaskStatus.COMPLETED,
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        subProjectId: progressSub.id,
+        title: 'Subproject Open',
+        status: TaskStatus.TODO,
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        subProjectId: progressSub.id,
+        title: 'Subproject Cancelled',
+        status: TaskStatus.CANCELLED,
+      },
+    });
+
+    const resProgressDesc = await projectsIdRoute.GET(
+      createJsonRequest(`http://localhost/api/projects/${progressProj.id}`, 'GET'),
+      { params: Promise.resolve({ id: progressProj.id }) }
+    );
+    assert(resProgressDesc.status === 200, '3.7 GET descendant progress project returns 200');
+    const descProjData = await resProgressDesc.json();
+    assert(descProjData.progress.hasTasks === true, '3.7 Descendant tasks yield hasTasks: true');
+    assert(descProjData.progress.totalCount === 4, '3.7 Counts direct + descendant non-cancelled tasks (4)');
+    assert(descProjData.progress.completedCount === 2, '3.7 Counts direct + descendant completed tasks (2)');
+    assert(descProjData.progress.progressPct === 50, '3.7 Progress percentage includes descendants: 50%');
+    assert(Array.isArray(descProjData.tasks) && descProjData.tasks.length === 2,
+      '3.7 Direct tasks response shape remains direct-only');
+    assert(descProjData._count.tasks === 2, '3.7 _count.tasks remains direct-only');
+
+    // 3.8 Cancelled tasks never distort progress, including descendants
+    const cancelledOnlyProj = await prisma.project.create({
+      data: {
+        userId: userA.id,
+        areaId: areaA2.id,
+        name: 'Cancelled Only Project',
+      },
+    });
+    const cancelledSub = await prisma.subProject.create({
+      data: {
+        userId: userA.id,
+        projectId: cancelledOnlyProj.id,
+        name: 'Cancelled Phase',
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        projectId: cancelledOnlyProj.id,
+        title: 'Direct Cancelled',
+        status: TaskStatus.CANCELLED,
+      },
+    });
+    await prisma.task.create({
+      data: {
+        userId: userA.id,
+        subProjectId: cancelledSub.id,
+        title: 'Descendant Cancelled',
+        status: TaskStatus.CANCELLED,
+      },
+    });
+
+    const resCancelledOnly = await projectsIdRoute.GET(
+      createJsonRequest(`http://localhost/api/projects/${cancelledOnlyProj.id}`, 'GET'),
+      { params: Promise.resolve({ id: cancelledOnlyProj.id }) }
+    );
+    const cancelledOnlyData = await resCancelledOnly.json();
+    assert(cancelledOnlyData.progress.hasTasks === false, '3.8 Cancelled-only project reports hasTasks: false');
+    assert(cancelledOnlyData.progress.totalCount === 0, '3.8 Cancelled-only project totalCount: 0');
+    assert(cancelledOnlyData.progress.completedCount === 0, '3.8 Cancelled-only project completedCount: 0');
+    assert(cancelledOnlyData.progress.progressPct === null, '3.8 Cancelled-only project progressPct: null');
+
+    // 3.9 A project with no tasks returns the meaningful no-task state
+    const emptyProj = await prisma.project.create({
+      data: {
+        userId: userA.id,
+        areaId: areaA2.id,
+        name: 'Empty Progress Project',
+      },
+    });
+    const resEmptyProj = await projectsIdRoute.GET(
+      createJsonRequest(`http://localhost/api/projects/${emptyProj.id}`, 'GET'),
+      { params: Promise.resolve({ id: emptyProj.id }) }
+    );
+    const emptyProjData = await resEmptyProj.json();
+    assert(emptyProjData.progress.hasTasks === false, '3.9 No-task project reports hasTasks: false');
+    assert(emptyProjData.progress.totalCount === 0, '3.9 No-task project totalCount: 0');
+    assert(emptyProjData.progress.progressPct === null, '3.9 No-task project progressPct: null');
 
     // ========================================================================
     // SUITE 4: PROJECT MOVEMENT ACROSS AREAS

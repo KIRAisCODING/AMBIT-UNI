@@ -6,10 +6,29 @@ import {
   TaskStatus,
   Priority,
   HabitFrequency,
+  Prisma,
+  type Capture,
 } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy, verifyHabitHierarchy } from "@/lib/verifyHierarchy";
+import {
+  parseWeekdaysInput,
+  serializeHabitDescription,
+} from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
+
+/**
+ * Marker error for the losing side of the atomic capture status claim.
+ * Preserves the historical `code: "CONCURRENCY_CLAIM_FAILED"` contract.
+ */
+class CaptureClaimError extends Error {
+  readonly code = "CONCURRENCY_CLAIM_FAILED";
+
+  constructor() {
+    super("ALREADY_PROMOTED_OR_CLAIMED");
+    this.name = "CaptureClaimError";
+  }
+}
 
 export async function POST(
   req: Request,
@@ -19,11 +38,11 @@ export async function POST(
   let captureId = "";
   let userId = "";
 
-  async function resolveExistingPromoted(currentCapture: any) {
+  async function resolveExistingPromoted(currentCapture: Capture) {
     if (currentCapture.promotedType === target && currentCapture.promotedId) {
       if (target === "TASK") {
         const existingTask = await prisma.task.findUnique({
-          where: { id: currentCapture.promotedId },
+          where: { id: currentCapture.promotedId, userId },
           include: {
             area: true,
             project: { include: { area: true } },
@@ -41,7 +60,7 @@ export async function POST(
         }
       } else if (target === "NOTE") {
         const existingNote = await prisma.note.findUnique({
-          where: { id: currentCapture.promotedId },
+          where: { id: currentCapture.promotedId, userId },
           include: { tags: true },
         });
         if (existingNote) {
@@ -54,7 +73,7 @@ export async function POST(
         }
       } else if (target === "HABIT") {
         const existingHabit = await prisma.habit.findUnique({
-          where: { id: currentCapture.promotedId },
+          where: { id: currentCapture.promotedId, userId },
         });
         if (existingHabit) {
           return NextResponse.json({
@@ -138,8 +157,13 @@ export async function POST(
       if (body.dueDate) {
         try {
           dueDate = parseISODateTime(body.dueDate);
-        } catch (err: any) {
-          return NextResponse.json({ error: err.message }, { status: 400 });
+        } catch (err) {
+          return NextResponse.json(
+            {
+              error: err instanceof Error ? err.message : String(err),
+            },
+            { status: 400 }
+          );
         }
       }
 
@@ -179,7 +203,10 @@ export async function POST(
       // Tag handling
       const tagNames: string[] = Array.isArray(body.tags)
         ? body.tags
-            .filter((t: any) => typeof t === "string" && t.trim())
+            .filter(
+              (t: unknown): t is string =>
+                typeof t === "string" && t.trim().length > 0
+            )
             .map((t: string) => t.trim().toLowerCase())
         : [];
 
@@ -196,9 +223,7 @@ export async function POST(
           });
 
           if (claim.count === 0) {
-            const err: any = new Error("ALREADY_PROMOTED_OR_CLAIMED");
-            err.code = "CONCURRENCY_CLAIM_FAILED";
-            throw err;
+            throw new CaptureClaimError();
           }
 
           // Find highest order in target placement
@@ -289,7 +314,10 @@ export async function POST(
 
       const tagNames: string[] = Array.isArray(body.tags)
         ? body.tags
-            .filter((t: any) => typeof t === "string" && t.trim())
+            .filter(
+              (t: unknown): t is string =>
+                typeof t === "string" && t.trim().length > 0
+            )
             .map((t: string) => t.trim().toLowerCase())
         : [];
 
@@ -306,9 +334,7 @@ export async function POST(
           });
 
           if (claim.count === 0) {
-            const err: any = new Error("ALREADY_PROMOTED_OR_CLAIMED");
-            err.code = "CONCURRENCY_CLAIM_FAILED";
-            throw err;
+            throw new CaptureClaimError();
           }
 
           // Upsert tags concurrently
@@ -389,6 +415,16 @@ export async function POST(
           ? HabitFrequency.WEEKLY
           : HabitFrequency.DAILY;
 
+      // Optional selected weekdays (WEEKLY only). Reject malformed sets before
+      // the capture claim transaction so promotion state is never affected.
+      const weekdayInput = parseWeekdaysInput(body.weekdays);
+      if (weekdayInput.error) {
+        return NextResponse.json({ error: weekdayInput.error }, { status: 400 });
+      }
+      const weekdays = frequency === HabitFrequency.WEEKLY ? weekdayInput.weekdays : null;
+      const description = typeof body.description === "string" ? body.description : null;
+      const storedDescription = serializeHabitDescription(description, weekdays);
+
       let targetDaysPerWeek: number | null = null;
       if (frequency === HabitFrequency.WEEKLY) {
         targetDaysPerWeek =
@@ -397,6 +433,9 @@ export async function POST(
           body.targetDaysPerWeek <= 7
             ? Math.floor(body.targetDaysPerWeek)
             : 3;
+        if (weekdays && weekdays.length > 0) {
+          targetDaysPerWeek = weekdays.length;
+        }
       }
 
       // Atomic Transaction: Concurrency-Safe Status Claim & Habit Creation
@@ -412,16 +451,14 @@ export async function POST(
           });
 
           if (claim.count === 0) {
-            const err: any = new Error("ALREADY_PROMOTED_OR_CLAIMED");
-            err.code = "CONCURRENCY_CLAIM_FAILED";
-            throw err;
+            throw new CaptureClaimError();
           }
 
           const habit = await tx.habit.create({
             data: {
               userId,
               name,
-              description: body.description || null,
+              description: storedDescription,
               frequency,
               targetDaysPerWeek,
               areaId: body.areaId || null,
@@ -448,14 +485,16 @@ export async function POST(
     }
 
     return NextResponse.json({ error: "Unsupported target" }, { status: 400 });
-  } catch (error: any) {
-    if (
-      error.code === "CONCURRENCY_CLAIM_FAILED" ||
-      error.code === "P2034" ||
-      error.code === "P2028" ||
-      error.message?.includes("write conflict") ||
-      error.message?.includes("deadlock")
-    ) {
+  } catch (error) {
+    const isClaimConflict =
+      error instanceof CaptureClaimError ||
+      (error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2028")) ||
+      (error instanceof Error &&
+        (error.message.includes("write conflict") ||
+          error.message.includes("deadlock")));
+
+    if (isClaimConflict) {
       try {
         if (captureId && userId) {
           let latestCapture = await prisma.capture.findFirst({
@@ -482,6 +521,8 @@ export async function POST(
         { status: 409 }
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

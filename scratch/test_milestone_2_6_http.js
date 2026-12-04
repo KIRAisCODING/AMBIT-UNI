@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 
 // 1. Load backend .env and target isolated test database ambit_test_db
 const envPath = path.join(__dirname, '../apps/api/.env');
-if (fs.existsSync(envPath)) {
+if (!process.env.DIRECT_URL && fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
     const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
@@ -45,6 +45,7 @@ const jiti = require('jiti')(__filename, {
     '@/lib/deleteHierarchy': path.join(backendDir, 'lib/deleteHierarchy.ts'),
     '@/lib/dateUtils': path.join(backendDir, 'lib/dateUtils.ts'),
     '@/lib/habitUtils': path.join(backendDir, 'lib/habitUtils.ts'),
+    '@/lib/habitSchedule': path.join(backendDir, 'lib/habitSchedule.ts'),
     '@': backendDir,
   },
 });
@@ -58,6 +59,7 @@ LIMIT_CONFIGS.read.limit = 10000;
 
 // Target route handlers
 const analyticsRoute = jiti(path.join(backendDir, 'app/api/analytics/route.ts'));
+const calendarRoute = jiti(path.join(backendDir, 'app/api/calendar/route.ts'));
 const resetRoute = jiti(path.join(backendDir, 'app/api/settings/reset/route.ts'));
 
 // Test state
@@ -78,6 +80,7 @@ function assert(condition, message) {
 
 const userAId = 'm26-test-user-a-' + Date.now();
 const userBId = 'm26-test-user-b-' + Date.now();
+const userCId = 'm26-test-user-c-' + Date.now();
 
 async function run() {
   console.log('====================================================');
@@ -91,12 +94,14 @@ async function run() {
       data: [
         { id: userAId, email: `usera-${Date.now()}@test.ambit.ai`, name: 'User A' },
         { id: userBId, email: `userb-${Date.now()}@test.ambit.ai`, name: 'User B' },
+        { id: userCId, email: `userc-${Date.now()}@test.ambit.ai`, name: 'User C' },
       ],
     });
     await prisma.settings.createMany({
       data: [
         { userId: userAId, userName: 'User A' },
         { userId: userBId, userName: 'User B' },
+        { userId: userCId, userName: 'User C' },
       ],
     });
 
@@ -318,6 +323,31 @@ async function run() {
       assert(data.activeProjects.length === 0, 'User B has 0 active projects');
       assert(data.unassignedCount === 0, 'User B has 0 unassigned items');
       assert(Object.keys(data.habitHeatmap).length === 0, 'User B has empty habit heatmap');
+    }
+
+    console.log('\n--- Calendar local date range and inherited hierarchy ---');
+    {
+      __setTestSession({ user: { id: userAId } });
+      const day = '2026-03-08';
+      const task = await prisma.task.create({
+        data: {
+          title: 'Early local deadline',
+          userId: userAId,
+          subProjectId: sub1.id,
+          dueDate: new Date('2026-03-07T19:00:00Z'),
+        },
+      });
+      const response = await calendarRoute.GET(new Request(
+        `http://localhost:3000/api/calendar?start=${day}&end=${day}&areaId=${areaWork.id}`,
+        { headers: { 'x-timezone': 'Asia/Kolkata' } },
+      ));
+      const calendar = await response.json();
+      assert(response.status === 200, 'Calendar accepts a single local calendar day');
+      const entry = calendar.tasks?.find((item) => item.id === task.id);
+      assert(entry?.areaId === areaWork.id && entry?.areaName === areaWork.name,
+        'Calendar includes the early local deadline and resolves its inherited Area');
+      assert(entry?.projectId === proj1.id && entry?.projectName === proj1.name,
+        'Calendar resolves the Project for a Subproject deadline');
     }
 
     // ====================================================
@@ -554,6 +584,131 @@ async function run() {
       assert(data.thisWeekMetrics.habitCompletionRate > 0, 'Habit completion rate is positive');
     }
 
+    // ====================================================
+    // SUITE 11: Attention Required — data-driven cold Projects
+    // ====================================================
+    console.log('\n--- Suite 11: Attention Required Cold-Project Heuristics ---');
+    {
+      __setTestSession({ user: { id: userCId } });
+
+      const area = await prisma.area.create({
+        data: { name: 'Operations', userId: userCId, order: 1 },
+      });
+      const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      // Real cold: old Project with no recent task activity and open work.
+      const coldProj = await prisma.project.create({
+        data: { name: 'Cold Project', areaId: area.id, userId: userCId, status: ProjectStatus.ACTIVE, createdAt: old },
+      });
+      const coldTask = await prisma.task.create({
+        data: { title: 'Cold open task', projectId: coldProj.id, userId: userCId, status: TaskStatus.TODO },
+      });
+      await prisma.$executeRawUnsafe('UPDATE "Project" SET "updatedAt" = $1 WHERE id = $2', old, coldProj.id);
+      await prisma.$executeRawUnsafe('UPDATE "Task" SET "updatedAt" = $1, "createdAt" = $1 WHERE id = $2', old, coldTask.id);
+
+      // Freshly touched zero-progress Project: old Project, but a task updated now.
+      const touchedProj = await prisma.project.create({
+        data: { name: 'Touched Zero Project', areaId: area.id, userId: userCId, status: ProjectStatus.ACTIVE, createdAt: old },
+      });
+      await prisma.$executeRawUnsafe('UPDATE "Project" SET "updatedAt" = $1 WHERE id = $2', old, touchedProj.id);
+      await prisma.task.create({
+        data: { title: 'Freshly touched open task', projectId: touchedProj.id, userId: userCId, status: TaskStatus.TODO },
+      });
+
+      // Empty Project: old but has no eligible tasks — must not be cold.
+      const emptyProj = await prisma.project.create({
+        data: { name: 'Empty Project', areaId: area.id, userId: userCId, status: ProjectStatus.ACTIVE, createdAt: old },
+      });
+      await prisma.$executeRawUnsafe('UPDATE "Project" SET "updatedAt" = $1 WHERE id = $2', old, emptyProj.id);
+
+      // On-hold Project with genuinely old open work — skipped by status.
+      const holdProj = await prisma.project.create({
+        data: { name: 'On Hold Project', areaId: area.id, userId: userCId, status: ProjectStatus.ON_HOLD, createdAt: old },
+      });
+      const holdTask = await prisma.task.create({
+        data: { title: 'Hold open task', projectId: holdProj.id, userId: userCId, status: TaskStatus.TODO },
+      });
+      await prisma.$executeRawUnsafe('UPDATE "Project" SET "updatedAt" = $1 WHERE id = $2', old, holdProj.id);
+      await prisma.$executeRawUnsafe('UPDATE "Task" SET "updatedAt" = $1, "createdAt" = $1 WHERE id = $2', old, holdTask.id);
+
+      // Fresh Project: created now, so it is still ramping up.
+      const freshProj = await prisma.project.create({
+        data: { name: 'Fresh Project', areaId: area.id, userId: userCId, status: ProjectStatus.ACTIVE },
+      });
+      await prisma.task.create({
+        data: { title: 'Fresh project task', projectId: freshProj.id, userId: userCId, status: TaskStatus.TODO },
+      });
+
+      const res = await analyticsRoute.GET(new Request('http://localhost:3000/api/analytics?timeZone=UTC'));
+      const data = await res.json();
+      const alerts = data.attentionAlerts || [];
+
+      const coldAlert = alerts.find((a) => a.title === 'Cold Project');
+      assert(coldAlert !== undefined, 'Cold Project with old persisted activity surfaces in attention');
+      assert(coldAlert && coldAlert.days >= 7, 'Cold Project reports a true age at/above the 7-day threshold');
+      assert(coldAlert && coldAlert.area === 'Operations', 'Cold alert uses the Project Area name, not a hard-coded Area');
+      assert(!alerts.some((a) => a.title === 'Touched Zero Project'), 'Freshly touched zero-progress Project is not cold');
+      assert(!alerts.some((a) => a.title === 'Empty Project'), 'Empty Project is not cold (no actual open work)');
+      assert(!alerts.some((a) => a.title === 'On Hold Project'), 'On-hold Project is excluded from attention');
+      assert(!alerts.some((a) => a.title === 'Fresh Project'), 'Fresh Project is excluded from attention');
+
+      const emptyMetric = data.activeProjects.find((p) => p.name === 'Empty Project');
+      assert(emptyMetric !== undefined, 'Empty Project remains listed in activeProjects');
+      assert(emptyMetric && emptyMetric.total === 0 && emptyMetric.hasTasks === false, 'Empty Project reports an explicit no-task state');
+      const emptyAfter = await prisma.project.findUnique({ where: { id: emptyProj.id } });
+      assert(emptyAfter.status === ProjectStatus.ACTIVE, 'Empty Project phase preserved as ACTIVE');
+
+      const coldSuggestionCount = (data.nextWeekSuggestions || []).filter(
+        (s) => s.key === `project:${coldProj.id}`
+      ).length;
+      assert(coldSuggestionCount === 1, 'Cold Project yields exactly one deduplicated Next Week suggestion');
+    }
+
+    // ====================================================
+    // SUITE 12: Selected-weekday Habit adherence
+    // ====================================================
+    console.log('\n--- Suite 12: Selected-Weekday Habit Adherence ---');
+    {
+      __setTestSession({ user: { id: userCId } });
+
+      const area = await prisma.area.findFirst({ where: { userId: userCId, name: 'Operations' } });
+      const addDays = (dateStr, delta) => {
+        const d = new Date(dateStr + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + delta);
+        return d.toISOString().split('T')[0];
+      };
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const dow = new Date(todayStr + 'T00:00:00Z').getUTCDay() || 7; // 1=Mon..7=Sun
+      const mondayStr = addDays(todayStr, -(dow - 1));
+      const nonScheduledStr = dow === 1 ? addDays(todayStr, -1) : todayStr;
+
+      const habit = await prisma.habit.create({
+        data: {
+          name: 'Monday Review',
+          startDate: new Date(mondayStr + 'T00:00:00Z'),
+          frequency: HabitFrequency.WEEKLY,
+          description: 'AMBIT_HABIT_SCHEDULE_V1\n' + JSON.stringify({ days: [1], text: null }),
+          userId: userCId,
+          areaId: area ? area.id : null,
+        },
+      });
+      await prisma.habitLog.createMany({
+        data: [
+          { habitId: habit.id, date: mondayStr, userId: userCId },
+          { habitId: habit.id, date: nonScheduledStr, userId: userCId },
+        ],
+      });
+
+      const res = await analyticsRoute.GET(new Request('http://localhost:3000/api/analytics?timeZone=UTC'));
+      const data = await res.json();
+
+      // Rolling window has exactly one Monday. The rest-day log must be ignored,
+      // giving 1/1 = 100% rather than the legacy 2/3 = 67% target math.
+      assert(data.thisWeekMetrics.habitCompletionRate === 100, 'Weekday habit adherence counts only scheduled days (1/1 = 100%)');
+      assert(data.habitHeatmap[nonScheduledStr] >= 1, 'Rest-day check-in still appears in the raw habit heatmap');
+    }
+
   } catch (err) {
     console.error('Test execution exception:', err);
     failedAssertions++;
@@ -561,7 +716,7 @@ async function run() {
     // Cleanup test data
     console.log('\n--- Cleaning up test records ---');
     try {
-      for (const uid of [userAId, userBId]) {
+      for (const uid of [userAId, userBId, userCId]) {
         await prisma.habitLog.deleteMany({ where: { userId: uid } });
         await prisma.task.deleteMany({ where: { userId: uid } });
         await prisma.note.deleteMany({ where: { userId: uid } });

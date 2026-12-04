@@ -16,6 +16,20 @@ const csp = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
+  async redirects() {
+    if (process.env.NODE_ENV !== "development") return [];
+
+    // Keep Google OAuth cookies on the same host as the local callback.
+    const webPort = process.env.AMBIT_DEV_WEB_PORT || "3000";
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "header", key: "host", value: `127\\.0\\.0\\.1:${webPort}` }],
+        destination: `http://localhost:${webPort}/:path*`,
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     const apiOrigin = process.env.API_ORIGIN || "http://127.0.0.1:3001";
 

@@ -1,14 +1,44 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus, ProjectStatus } from "@prisma/client";
+import { TaskStatus, ProjectStatus, HabitFrequency, Priority } from "@prisma/client";
 import {
   getUserLocalToday,
+  normalizeTimeZone,
   addDaysToDateOnly,
   toUtcStartOfDay,
-  toUtcEndOfDay,
 } from "@/lib/dateUtils";
 import { mapHabitToResponse } from "@/lib/habitUtils";
+import { isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
+
+type TodayFocusCategory = "OVERDUE" | "DUE_TODAY" | "IN_PROGRESS";
+
+type TodayFocusTask = {
+  id: string;
+  title: string;
+  dueDate: string | null;
+  scheduledDate: string | null;
+  priority: Priority;
+  status: TaskStatus;
+  category: TodayFocusCategory;
+  isOverdue: boolean;
+  daysOverdue: number;
+  isDueToday: boolean;
+  isInProgress: boolean;
+  projectName: string | null;
+  areaName: string | null;
+};
+
+type UpcomingTask = {
+  id: string;
+  title: string;
+  priority: Priority;
+  status: TaskStatus;
+  dueDate: string | null;
+  scheduledDate: string | null;
+  projectName: string | null;
+  areaName: string | null;
+};
 
 export async function GET(req: Request) {
   try {
@@ -17,16 +47,16 @@ export async function GET(req: Request) {
     const userId = session.user.id;
 
     const { searchParams } = new URL(req.url);
-    const timeZone =
+    const timeZone = normalizeTimeZone(
       req.headers.get("x-timezone") ||
       searchParams.get("timezone") ||
       searchParams.get("timeZone") ||
-      "UTC";
+      "UTC"
+    );
 
     // 1. Resolve Timezone Boundaries (Pure User-Local Clock)
     const todayStr = getUserLocalToday(timeZone);
     const todayStart = toUtcStartOfDay(todayStr, timeZone);
-    const todayEnd = toUtcEndOfDay(todayStr, timeZone);
     const tomorrowStr = addDaysToDateOnly(todayStr, 1);
     const upcomingEndStr = addDaysToDateOnly(todayStr, 7);
 
@@ -60,7 +90,7 @@ export async function GET(req: Request) {
       const hourFormatter = new Intl.DateTimeFormat("en-US", {
         timeZone,
         hour: "numeric",
-        hour12: false,
+        hourCycle: "h23",
       });
       const hour = parseInt(hourFormatter.format(new Date()), 10);
       if (hour >= 12 && hour < 17) greetingText = "Good afternoon";
@@ -160,8 +190,8 @@ export async function GET(req: Request) {
     ]);
 
     // 3. Process Today / Focus Tasks (Deterministic Categorization & Deduping)
-    const todayFocusMap = new Map<string, any>();
-    const todayFocusTasks: any[] = [];
+    const todayFocusMap = new Map<string, TodayFocusTask>();
+    const todayFocusTasks: TodayFocusTask[] = [];
     let overdueCount = 0;
     let dueTodayCount = 0;
     let inProgressCount = 0;
@@ -239,14 +269,14 @@ export async function GET(req: Request) {
       if (a.category === "OVERDUE") {
         return (a.dueDate || "").localeCompare(b.dueDate || "");
       }
-      const priorityWeight: any = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
+      const priorityWeight: Record<string, number> = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
       const pDiff = (priorityWeight[b.priority] || 0) - (priorityWeight[a.priority] || 0);
       if (pDiff !== 0) return pDiff;
       return (a.dueDate || "").localeCompare(b.dueDate || "");
     });
 
     // 4. Process Upcoming Tasks (Rolling 7 Calendar Days, Strict Exclusion of Today/Focus)
-    const upcomingGroupsMap = new Map<string, any[]>();
+    const upcomingGroupsMap = new Map<string, UpcomingTask[]>();
 
     for (const task of activeTasks) {
       // Exclude every task already present in Today/Focus
@@ -312,25 +342,40 @@ export async function GET(req: Request) {
     });
 
     // 5. Habits Snapshot
-    const habitsSnapshot = habits.map((h: any) => {
-      const mapped = mapHabitToResponse(h, { timeZone, todayStr });
-      return {
-        id: h.id,
-        name: h.name,
+    // Selected-weekday habits only appear on their scheduled weekdays (and not
+    // before their start date), so off days are not shown as unchecked tasks.
+    const habitsSnapshot = habits
+      .map((h) => mapHabitToResponse(h, { timeZone, todayStr }))
+      .filter((mapped) => {
+        if (
+          mapped.frequency !== HabitFrequency.WEEKLY ||
+          !Array.isArray(mapped.weekdays) ||
+          mapped.weekdays.length === 0
+        ) {
+          return true;
+        }
+        if (mapped.startDate && toLocalYmd(new Date(mapped.startDate)) > todayStr) {
+          return false;
+        }
+        return isHabitScheduledOnDate(mapped.weekdays, todayStr);
+      })
+      .map((mapped) => ({
+        id: mapped.id,
+        name: mapped.name,
         streak: mapped.currentStreak,
         currentStreak: mapped.currentStreak,
         completedToday: mapped.completedToday,
-        frequency: h.frequency,
-        targetDaysPerWeek: h.targetDaysPerWeek,
+        frequency: mapped.frequency,
+        targetDaysPerWeek: mapped.targetDaysPerWeek,
+        weekdays: mapped.weekdays,
         weeklyProgress: mapped.weeklyProgress,
-      };
-    });
+      }));
 
     // 6. Active Projects with Progress Formula
-    const activeProjectSummaries = activeProjects.map((proj: any) => {
+    const activeProjectSummaries = activeProjects.map((proj) => {
       const directTasks = Array.isArray(proj.tasks) ? proj.tasks : [];
       const subTasks = Array.isArray(proj.subProjects)
-        ? proj.subProjects.flatMap((sp: any) => (Array.isArray(sp.tasks) ? sp.tasks : []))
+        ? proj.subProjects.flatMap((sp) => (Array.isArray(sp.tasks) ? sp.tasks : []))
         : [];
       const allEligibleTasks = [...directTasks, ...subTasks];
       const totalTasks = allEligibleTasks.length;
@@ -383,7 +428,9 @@ export async function GET(req: Request) {
     };
 
     return NextResponse.json(responsePayload);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

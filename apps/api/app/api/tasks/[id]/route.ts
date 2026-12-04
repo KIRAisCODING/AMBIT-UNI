@@ -1,6 +1,6 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
-import { TaskStatus, Priority } from "@prisma/client";
+import { TaskStatus, Priority, Prisma } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import { isValidDateOnly, parseISODateTime } from "@/lib/dateUtils";
 import { mapTaskToResponse } from "../route";
@@ -31,8 +31,10 @@ export async function GET(
     }
 
     return NextResponse.json(mapTaskToResponse(task));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -56,7 +58,7 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => ({}));
-    const updateData: any = {};
+    const updateData: Prisma.TaskUncheckedUpdateInput = {};
 
     // 1. Title
     if (body.title !== undefined || body.content !== undefined) {
@@ -110,8 +112,14 @@ export async function PATCH(
       } else {
         try {
           updateData.dueDate = parseISODateTime(rawDate);
-        } catch (err: any) {
-          return NextResponse.json({ error: err.message }, { status: 400 });
+        } catch (err) {
+          return NextResponse.json(
+            {
+              error:
+                err instanceof Error ? err.message : "Invalid dueDate value.",
+            },
+            { status: 400 }
+          );
         }
       }
     }
@@ -181,7 +189,10 @@ export async function PATCH(
     // 9. Tags update
     if (Array.isArray(body.tags)) {
       const tagNames: string[] = body.tags
-        .filter((t: any) => typeof t === "string" && t.trim())
+        .filter(
+          (t: unknown): t is string =>
+            typeof t === "string" && t.trim().length > 0
+        )
         .map((t: string) => t.trim().toLowerCase());
 
       const tagConnectors = [];
@@ -208,8 +219,10 @@ export async function PATCH(
     });
 
     return NextResponse.json(mapTaskToResponse(updatedTask));
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -237,7 +250,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

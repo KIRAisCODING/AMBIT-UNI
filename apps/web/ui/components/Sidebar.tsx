@@ -5,6 +5,7 @@ import {
   FolderKanban, Hash, FileText, PanelLeftClose, CheckSquare
 } from 'lucide-react';
 import { ActiveTab, AreaHierarchy, WorkspaceSelection } from '../types';
+import type { AreaDeleteCounts, HierarchyMutationResult } from '../hooks/useAreas';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -12,7 +13,9 @@ interface SidebarProps {
   selectedSubProject: WorkspaceSelection | null;
   setSelectedSubProject: (sel: WorkspaceSelection | null) => void;
   hierarchy: AreaHierarchy[];
-  onUpdateHierarchy: (newHierarchy: AreaHierarchy[]) => void;
+  onUpdateHierarchy: (
+    newHierarchy: AreaHierarchy[]
+  ) => void | Promise<HierarchyMutationResult>;
   isOpen: boolean;
   onClose: () => void;
   onOpenChat: () => void;
@@ -49,6 +52,12 @@ export default function Sidebar({
   // Inline forms state
   const [showAddAreaInput, setShowAddAreaInput] = useState(false);
   const [newAreaName, setNewAreaName] = useState('');
+
+  // Accessible mutation feedback (e.g. blocked Area deletion)
+  const [actionError, setActionError] = useState<{
+    message: string;
+    counts?: AreaDeleteCounts;
+  } | null>(null);
 
   const [activeAddProjectArea, setActiveAddProjectArea] = useState<string | null>(null);
   const [newProjectName, setNewProjectName] = useState('');
@@ -140,8 +149,12 @@ export default function Sidebar({
     });
 
     onUpdateHierarchy(updated);
-    toggleNode(`area:${areaName}`);
-    setExpandedNodes(prev => ({ ...prev, [`project:${areaName}/${newProjectName.trim()}`]: true }));
+    // Keep the Area expanded (do not invert its current state) and reveal the new Project
+    setExpandedNodes(prev => ({
+      ...prev,
+      [`area:${areaName}`]: true,
+      [`project:${areaName}/${newProjectName.trim()}`]: true,
+    }));
     setNewProjectName('');
     setActiveAddProjectArea(null);
   };
@@ -172,12 +185,23 @@ export default function Sidebar({
     setActiveAddSubProjectKey(null);
   };
 
-  const handleDeleteArea = (e: React.MouseEvent, areaName: string) => {
+  const handleDeleteArea = async (e: React.MouseEvent, areaName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the Area "${areaName}" and all its subfolders?`)) return;
+    if (!safeConfirm(`Delete the Area "${areaName}"? Only empty Areas can be deleted.`)) return;
 
     const updated = hierarchy.filter(a => a.name !== areaName);
-    onUpdateHierarchy(updated);
+    const result = await onUpdateHierarchy(updated);
+
+    if (result && !result.success) {
+      // Server guard blocked the delete (e.g. 409 AREA_NOT_EMPTY) — surface it instead of swallowing.
+      setActionError({
+        message: result.error || `Failed to delete Area "${areaName}".`,
+        counts: result.counts,
+      });
+      return;
+    }
+
+    setActionError(null);
     if (selectedSubProject?.area === areaName) {
       setSelectedSubProject(null);
       setActiveTab('Inbox');
@@ -186,7 +210,7 @@ export default function Sidebar({
 
   const handleDeleteProject = (e: React.MouseEvent, areaName: string, projectName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the Project "${projectName}"?`)) return;
+    if (!safeConfirm(`Delete the Project "${projectName}"? Its tasks and notes will move to Unassigned.`)) return;
 
     const updated = hierarchy.map(a => {
       if (a.name === areaName) {
@@ -206,7 +230,7 @@ export default function Sidebar({
 
   const handleDeleteSubProject = (e: React.MouseEvent, areaName: string, projectName: string, subProjectName: string) => {
     e.stopPropagation();
-    if (!safeConfirm(`Are you sure you want to delete the SubProject "${subProjectName}"?`)) return;
+    if (!safeConfirm(`Delete the Subproject "${subProjectName}"? Its tasks and notes will move to the parent Project.`)) return;
 
     const updated = hierarchy.map(a => {
       if (a.name === areaName) {
@@ -265,6 +289,39 @@ export default function Sidebar({
             <PanelLeftClose size={20} />
           </button>
         </div>
+
+        {/* Accessible mutation feedback (e.g. blocked Area deletion) */}
+        {actionError && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className="mb-4 flex-shrink-0 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-700"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <p className="text-[11px] font-semibold leading-snug">{actionError.message}</p>
+                {actionError.counts && (
+                  <ul className="text-[10px] font-mono leading-snug">
+                    <li>Projects: {actionError.counts.projects}</li>
+                    <li>Tasks: {actionError.counts.tasks}</li>
+                    <li>Notes: {actionError.counts.notes}</li>
+                    <li>Habits: {actionError.counts.habits}</li>
+                  </ul>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                className="shrink-0 rounded p-0.5 hover:bg-red-100"
+                aria-label="Dismiss error"
+                title="Dismiss"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Navigation Menu (Scrollable) */}
         <nav className="flex-1 overflow-y-auto hide-scrollbar space-y-1 pr-1 pb-4">
@@ -369,7 +426,7 @@ export default function Sidebar({
                     </div>
 
                     {/* Actions: Add project or Delete Area */}
-                    <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/item:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/item:opacity-100">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -454,7 +511,7 @@ export default function Sidebar({
                               </div>
 
                               {/* Action Buttons */}
-                              <div className="flex items-center gap-0.5 opacity-0 group-hover/project:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-0.5 transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/project:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/project:opacity-100">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -524,7 +581,7 @@ export default function Sidebar({
                                       {/* Delete SubProject Icon */}
                                       <button
                                         onClick={(e) => handleDeleteSubProject(e, area.name, project.name, subProj.name)}
-                                        className="opacity-0 group-hover/sub:opacity-100 p-0.5 hover:bg-red-50 hover:text-red-600 rounded transition-opacity"
+                                        className="transition-opacity opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/sub:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/sub:opacity-100 p-0.5 hover:bg-red-50 hover:text-red-600 rounded"
                                         title="Delete SubProject"
                                       >
                                         <Trash2 size={20} />

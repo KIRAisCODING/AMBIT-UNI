@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 
 // Load backend .env and target isolated test database ambit_test_db
 const envPath = path.join(__dirname, '../apps/api/.env');
-if (fs.existsSync(envPath)) {
+if (!process.env.DIRECT_URL && fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   for (const line of envContent.split('\n')) {
     const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
@@ -56,6 +56,9 @@ const {
   toUtcEndOfDay,
 } = jiti(path.join(backendDir, 'lib/dateUtils.ts'));
 
+const { getIsoWeekBounds, calculateScheduledWeeklyStreak } = jiti(path.join(backendDir, 'lib/habitUtils.ts'));
+const { getIsoWeekday, serializeHabitDescription } = jiti(path.join(backendDir, 'lib/habitSchedule.ts'));
+
 // Route handlers
 const dashboardRoute = jiti(path.join(backendDir, 'app/api/dashboard/route.ts'));
 const calendarRoute = jiti(path.join(backendDir, 'app/api/calendar/route.ts'));
@@ -63,7 +66,9 @@ const taskScheduleRoute = jiti(path.join(backendDir, 'app/api/tasks/[id]/schedul
 const tasksRoute = jiti(path.join(backendDir, 'app/api/tasks/route.ts'));
 const tasksIdRoute = jiti(path.join(backendDir, 'app/api/tasks/[id]/route.ts'));
 const habitsRoute = jiti(path.join(backendDir, 'app/api/habits/route.ts'));
+const habitsIdRoute = jiti(path.join(backendDir, 'app/api/habits/[id]/route.ts'));
 const habitsToggleRoute = jiti(path.join(backendDir, 'app/api/habits/[id]/toggle/route.ts'));
+const promoteRoute = jiti(path.join(backendDir, 'app/api/inbox/[id]/promote/route.ts'));
 
 function createJsonRequest(url, method, body, headers = {}) {
   const init = {
@@ -655,6 +660,416 @@ async function runMilestone24Suite() {
       params: Promise.resolve({ id: habitDaily.id }),
     });
     assert(resHabitToggle.status === 200, 'POST /api/habits/:id/toggle unchecks habit correctly');
+
+    // -------------------------------------------------------------
+    // Test 13: Selected weekdays (WEEKLY schedule metadata)
+    // -------------------------------------------------------------
+    console.log('\n--- 13. Selected Weekdays & Schedule-Based Adherence ---');
+
+    const isoWeekday = (dateStr) => {
+      const d = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
+      return d === 0 ? 7 : d;
+    };
+    const todayWeekday = isoWeekday(todayStr);
+    const { monday: thisMonday } = getIsoWeekBounds(todayStr);
+    const tzHeaders = { 'x-timezone': timeZone };
+    const weekdayHabitName = 'Weekday Schedule Fixture ' + Date.now();
+
+    const partialWeek = calculateScheduledWeeklyStreak(
+      ['2026-11-23', '2026-11-25', '2026-11-27', '2026-11-30'],
+      '2026-11-30', [1, 3, 5],
+    );
+    assert(!partialWeek.weeklyProgress.targetMet && partialWeek.currentStreak === 1,
+      'A partial current week preserves the prior streak but does not count as a successful week');
+    const legacyJson = '{"days":[1,3]}';
+    const legacyResult = await habitsRoute.POST(createJsonRequest(
+      'http://localhost:3000/api/habits', 'POST',
+      { name: 'Legacy JSON text', description: legacyJson, frequency: 'WEEKLY' }, tzHeaders,
+    ));
+    const legacyHabit = await legacyResult.json();
+    assert(legacyResult.status === 201 && legacyHabit.description === legacyJson && legacyHabit.weekdays === null,
+      'Ordinary JSON description is preserved as text and does not declare a schedule');
+
+    // Create with weekdays + user description; description must be preserved.
+    const resCreateWeekday = await habitsRoute.POST(
+      createJsonRequest('http://localhost:3000/api/habits', 'POST', {
+        name: weekdayHabitName,
+        description: 'Gym with a friend.',
+        frequency: 'WEEKLY',
+        weekdays: [1, 3, 5],
+        targetDaysPerWeek: 7,
+        startDate: addDaysToDateOnly(thisMonday, -21),
+      }, tzHeaders)
+    );
+    assert(resCreateWeekday.status === 201, 'POST /api/habits accepts selected weekdays');
+    const createdWeekday = await resCreateWeekday.json();
+    assert(
+      JSON.stringify(createdWeekday.weekdays) === JSON.stringify([1, 3, 5]),
+      'Response exposes distinct sorted weekdays [1,3,5]'
+    );
+    assert(
+      createdWeekday.description === 'Gym with a friend.',
+      'User-written description is preserved without metadata'
+    );
+    assert(
+      createdWeekday.targetDaysPerWeek === 3,
+      'Selected weekdays define the weekly target (3)'
+    );
+
+    const storedWeekdayHabit = await prisma.habit.findUnique({
+      where: { id: createdWeekday.id },
+    });
+    assert(
+      storedWeekdayHabit.description === serializeHabitDescription('Gym with a friend.', [1, 3, 5]),
+      'Schedule is stored as structured JSON metadata in description'
+    );
+    assert(
+      storedWeekdayHabit.description.includes('Gym with a friend.'),
+      'Stored metadata keeps the user description intact'
+    );
+
+    // Malformed sets must be rejected without creating records.
+    const habitCountBeforeInvalid = await prisma.habit.count({
+      where: { userId: userA.id },
+    });
+    for (const bad of [[0, 3], [8], [1.5], ['1'], '1,3,5']) {
+      const resBad = await habitsRoute.POST(
+        createJsonRequest('http://localhost:3000/api/habits', 'POST', {
+          name: 'Invalid Weekday Habit',
+          frequency: 'WEEKLY',
+          weekdays: bad,
+        }, tzHeaders)
+      );
+      assert(
+        resBad.status === 400,
+        `Malformed weekdays ${JSON.stringify(bad)} rejected with 400`
+      );
+    }
+    const habitCountAfterInvalid = await prisma.habit.count({
+      where: { userId: userA.id },
+    });
+    assert(
+      habitCountAfterInvalid === habitCountBeforeInvalid,
+      'Rejected weekdays never modify or create records'
+    );
+
+    // Save/load edit round trip via PATCH, prepopulating data for the UI.
+    const resPatchWeekdays = await habitsIdRoute.PATCH(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${createdWeekday.id}`,
+        'PATCH',
+        { weekdays: [2, 4], description: 'Gym with a friend.' },
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: createdWeekday.id }) }
+    );
+    const patchedWeekdays = await resPatchWeekdays.json();
+    assert(
+      resPatchWeekdays.status === 200 &&
+        JSON.stringify(patchedWeekdays.weekdays) === JSON.stringify([2, 4]),
+      'PATCH replaces the selected weekday set'
+    );
+    assert(
+      patchedWeekdays.description === 'Gym with a friend.' &&
+        patchedWeekdays.targetDaysPerWeek === 2,
+      'Edit keeps description clean and retargets to 2 scheduled days'
+    );
+
+    // Editing only the description must not drop the schedule.
+    const resPatchDesc = await habitsIdRoute.PATCH(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${createdWeekday.id}`,
+        'PATCH',
+        { description: 'Updated cue text.' },
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: createdWeekday.id }) }
+    );
+    const patchedDesc = await resPatchDesc.json();
+    assert(
+      JSON.stringify(patchedDesc.weekdays) === JSON.stringify([2, 4]) &&
+        patchedDesc.description === 'Updated cue text.',
+      'Description-only edit preserves weekdays'
+    );
+
+    // Clearing the set returns ordinary WEEKLY semantics.
+    const resClearWeekdays = await habitsIdRoute.PATCH(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${createdWeekday.id}`,
+        'PATCH',
+        { weekdays: [] },
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: createdWeekday.id }) }
+    );
+    const clearedWeekdays = await resClearWeekdays.json();
+    assert(
+      resClearWeekdays.status === 200 &&
+        clearedWeekdays.weekdays === null &&
+        clearedWeekdays.frequency === 'WEEKLY',
+      'Empty schedule retains ordinary WEEKLY with no selected weekdays'
+    );
+    assert(
+      clearedWeekdays.description === 'Updated cue text.',
+      'Clearing weekdays preserves the user description'
+    );
+    const clearedRow = await prisma.habit.findUnique({
+      where: { id: createdWeekday.id },
+    });
+    assert(
+      clearedRow.description === 'Updated cue text.',
+      'Clearing weekdays removes metadata from stored description'
+    );
+
+    // Transition to DAILY clears selected weekdays.
+    const resToDaily = await habitsIdRoute.PATCH(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${createdWeekday.id}`,
+        'PATCH',
+        { frequency: 'DAILY' },
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: createdWeekday.id }) }
+    );
+    const dailyWeekday = await resToDaily.json();
+    assert(
+      dailyWeekday.frequency === 'DAILY' &&
+        dailyWeekday.weekdays === null &&
+        dailyWeekday.targetDaysPerWeek === null,
+      'Transition to DAILY clears weekdays and weekly target'
+    );
+
+    // Rest days must not substitute for scheduled misses.
+    const streakHabit = await prisma.habit.create({
+      data: {
+        userId: userA.id,
+        name: 'Mon/Wed/Fri Rest-Day Fixture',
+        description: serializeHabitDescription(null, [1, 3, 5]),
+        frequency: HabitFrequency.WEEKLY,
+        targetDaysPerWeek: 3,
+        startDate: toUtcStartOfDay(addDaysToDateOnly(thisMonday, -21), timeZone),
+      },
+    });
+    const weekMinus3 = addDaysToDateOnly(thisMonday, -21);
+    const weekMinus2 = addDaysToDateOnly(thisMonday, -14);
+    const weekMinus1 = addDaysToDateOnly(thisMonday, -7);
+    await prisma.habitLog.createMany({
+      data: [
+        // Week -3: all scheduled days completed.
+        { habitId: streakHabit.id, userId: userA.id, date: weekMinus3 },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus3, 2) },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus3, 4) },
+        // Week -2: Monday only; rest-day logs cannot fill Wed/Fri misses.
+        { habitId: streakHabit.id, userId: userA.id, date: weekMinus2 },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus2, 1) },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus2, 3) },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus2, 5) },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus2, 6) },
+        // Week -1: all scheduled days completed.
+        { habitId: streakHabit.id, userId: userA.id, date: weekMinus1 },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus1, 2) },
+        { habitId: streakHabit.id, userId: userA.id, date: addDaysToDateOnly(weekMinus1, 4) },
+      ],
+    });
+
+    const resStreakHabit = await habitsIdRoute.GET(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${streakHabit.id}?timezone=${encodeURIComponent(timeZone)}`,
+        'GET',
+        undefined,
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: streakHabit.id }) }
+    );
+    const streakHabitJson = await resStreakHabit.json();
+    assert(
+      streakHabitJson.longestStreak === 1,
+      'Rest-day logs do not bridge a missed scheduled week (longest streak = 1)'
+    );
+    assert(
+      streakHabitJson.weeklyProgress &&
+        streakHabitJson.weeklyProgress.target === 3,
+      'Weekly progress target equals the number of scheduled days'
+    );
+    assert(
+      Array.isArray(streakHabitJson.completedDays) &&
+        streakHabitJson.completedDays.includes(addDaysToDateOnly(weekMinus2, 1)),
+      'Historical rest-day logs are retained, not deleted'
+    );
+
+    // Clearing the schedule must not lose completion history.
+    const restDayDate = addDaysToDateOnly(weekMinus2, 1);
+    const historyCountBeforeClear = streakHabitJson.completedDays.length;
+    const resClearStreakSchedule = await habitsIdRoute.PATCH(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${streakHabit.id}`,
+        'PATCH',
+        { weekdays: null },
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: streakHabit.id }) }
+    );
+    const clearedStreakHabit = await resClearStreakSchedule.json();
+    assert(
+      clearedStreakHabit.weekdays === null &&
+        Array.isArray(clearedStreakHabit.completedDays) &&
+        clearedStreakHabit.completedDays.length === historyCountBeforeClear &&
+        clearedStreakHabit.completedDays.includes(restDayDate),
+      'Clearing the weekday schedule preserves all historical logs'
+    );
+
+    const eastTimeZone = 'Pacific/Kiritimati';
+    const eastToday = getUserLocalToday(eastTimeZone);
+    const eastYesterday = addDaysToDateOnly(eastToday, -1);
+    const eastSchedule = [getIsoWeekday(eastYesterday), getIsoWeekday(eastToday)];
+    const eastHabit = await prisma.habit.create({ data: {
+      userId: userA.id, name: 'Local start boundary', frequency: HabitFrequency.WEEKLY,
+      startDate: toUtcStartOfDay(eastToday, eastTimeZone),
+      description: serializeHabitDescription(null, eastSchedule), targetDaysPerWeek: eastSchedule.length,
+      logs: { create: { userId: userA.id, date: eastYesterday } },
+    } });
+    const eastResponse = await habitsIdRoute.GET(
+      createJsonRequest('http://localhost:3000/api/habits/' + eastHabit.id, 'GET', undefined, { 'x-timezone': eastTimeZone }),
+      { params: Promise.resolve({ id: eastHabit.id }) },
+    );
+    const eastBody = await eastResponse.json();
+    assert(eastResponse.status === 200 && eastBody.weeklyProgress.completed === 0 && eastBody.currentStreak === 0,
+      'A start date in UTC+14 excludes the previous local day from schedule adherence');
+
+    // Start date boundary: logs before startDate are excluded from adherence.
+    const boundaryHabit = await prisma.habit.create({
+      data: {
+        userId: userA.id,
+        name: 'Start Boundary Fixture',
+        description: serializeHabitDescription(null, [todayWeekday]),
+        frequency: HabitFrequency.WEEKLY,
+        targetDaysPerWeek: 1,
+        startDate: toUtcStartOfDay(todayStr, timeZone),
+      },
+    });
+    await prisma.habitLog.create({
+      data: {
+        habitId: boundaryHabit.id,
+        userId: userA.id,
+        date: addDaysToDateOnly(todayStr, -7),
+      },
+    });
+    const resBoundary = await habitsIdRoute.GET(
+      createJsonRequest(
+        `http://localhost:3000/api/habits/${boundaryHabit.id}`,
+        'GET',
+        undefined,
+        tzHeaders
+      ),
+      { params: Promise.resolve({ id: boundaryHabit.id }) }
+    );
+    const boundaryJson = await resBoundary.json();
+    assert(
+      boundaryJson.currentStreak === 0 && boundaryJson.completedToday === false,
+      'Start date boundary excludes pre-start logs from streak eligibility'
+    );
+
+    // Dashboard hides selected-weekday habits on off days only.
+    const offWeekday = todayWeekday === 1 ? 2 : 1;
+    const offDayHabit = await prisma.habit.create({
+      data: {
+        userId: userA.id,
+        name: 'Off Day Dashboard Fixture',
+        description: serializeHabitDescription(null, [offWeekday]),
+        frequency: HabitFrequency.WEEKLY,
+        targetDaysPerWeek: 1,
+        startDate: toUtcStartOfDay(addDaysToDateOnly(thisMonday, -7), timeZone),
+      },
+    });
+    const todayScheduledHabit = await prisma.habit.create({
+      data: {
+        userId: userA.id,
+        name: 'Today Scheduled Dashboard Fixture',
+        description: serializeHabitDescription(null, [todayWeekday]),
+        frequency: HabitFrequency.WEEKLY,
+        targetDaysPerWeek: 1,
+        startDate: toUtcStartOfDay(addDaysToDateOnly(thisMonday, -7), timeZone),
+      },
+    });
+
+    const resDashScheduled = await dashboardRoute.GET(
+      createJsonRequest(
+        `http://localhost:3000/api/dashboard?timezone=${encodeURIComponent(timeZone)}`,
+        'GET',
+        undefined,
+        tzHeaders
+      )
+    );
+    const dashScheduled = await resDashScheduled.json();
+    const snapIds = dashScheduled.habitsSnapshot.map((h) => h.id);
+    assert(
+      !snapIds.includes(offDayHabit.id),
+      'Dashboard hides a selected-weekday habit on an off day'
+    );
+    assert(
+      snapIds.includes(todayScheduledHabit.id),
+      'Dashboard shows the habit on a scheduled weekday'
+    );
+    assert(
+      snapIds.includes(habitDaily.id),
+      'Ordinary daily habits remain in the dashboard snapshot'
+    );
+
+    // Promotion path accepts valid selections and rejects malformed ones
+    // without touching promotion claims.
+    const promoCapture = await prisma.capture.create({
+      data: { userId: userA.id, content: 'Evening walk habit', status: 'INBOX' },
+    });
+    const resPromo = await promoteRoute.POST(
+      createJsonRequest(
+        `http://localhost:3000/api/inbox/${promoCapture.id}/promote`,
+        'POST',
+        {
+          target: 'HABIT',
+          title: 'Evening Walk',
+          frequency: 'WEEKLY',
+          weekdays: [2, 5],
+        }
+      ),
+      { params: Promise.resolve({ id: promoCapture.id }) }
+    );
+    const promoJson = await resPromo.json();
+    assert(resPromo.status === 200, 'Promote to Habit accepts selected weekdays');
+    const promotedHabitRow = await prisma.habit.findUnique({
+      where: { id: promoJson.habit.id },
+    });
+    assert(
+      promotedHabitRow.description === serializeHabitDescription(null, [2, 5]) &&
+        promotedHabitRow.targetDaysPerWeek === 2,
+      'Promoted habit stores metadata and schedule-based target'
+    );
+    const promotedCaptureRow = await prisma.capture.findUnique({
+      where: { id: promoCapture.id },
+    });
+    assert(
+      promotedCaptureRow.status === 'PROMOTED' &&
+        promotedCaptureRow.promotedId === promoJson.habit.id,
+      'Successful promotion still claims the capture normally'
+    );
+
+    const badPromoCapture = await prisma.capture.create({
+      data: { userId: userA.id, content: 'Bad weekday promotion', status: 'INBOX' },
+    });
+    const resBadPromo = await promoteRoute.POST(
+      createJsonRequest(
+        `http://localhost:3000/api/inbox/${badPromoCapture.id}/promote`,
+        'POST',
+        { target: 'HABIT', title: 'Bad Weekdays', frequency: 'WEEKLY', weekdays: [0, 9] }
+      ),
+      { params: Promise.resolve({ id: badPromoCapture.id }) }
+    );
+    const badPromoRow = await prisma.capture.findUnique({
+      where: { id: badPromoCapture.id },
+    });
+    assert(
+      resBadPromo.status === 400 && badPromoRow.status === 'INBOX' && !badPromoRow.promotedId,
+      'Malformed promotion weekdays leave the capture unpromoted'
+    );
 
     // Clean up temporary seeded test data
     await prisma.habitLog.deleteMany({ where: { userId: { in: [userA.id, userB.id] } } });

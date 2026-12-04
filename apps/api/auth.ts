@@ -51,7 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return url;
           }
         }
-      } catch (_) {}
+      } catch {}
       return baseUrl;
     },
   },

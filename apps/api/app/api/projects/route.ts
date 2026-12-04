@@ -97,9 +97,13 @@ export async function POST(req: Request) {
   if (body.targetDate !== undefined && body.targetDate !== null && body.targetDate !== "") {
     try {
       targetDate = parseISODateTime(body.targetDate);
-    } catch (err: any) {
+    } catch (err) {
       return NextResponse.json(
-        { error: `Invalid targetDate: ${err.message}` },
+        {
+          error: `Invalid targetDate: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        },
         { status: 400 }
       );
     }
