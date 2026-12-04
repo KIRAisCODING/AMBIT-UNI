@@ -1,7 +1,7 @@
 const http = require('http');
 
-async function runVercelIntegrationTests() {
-  console.log('=== STARTING VERCEL ARCHITECTURE & API INTEGRATION TESTS ===\n');
+async function runApiIntegrationTests() {
+  console.log('=== STARTING API INTEGRATION TESTS ===\n');
   let passed = 0;
   let failed = 0;
 
@@ -126,7 +126,7 @@ async function runVercelIntegrationTests() {
     assert(false, 'Static asset verification', err.message);
   }
 
-  console.log(`\n=== VERCEL INTEGRATION TESTS COMPLETE ===`);
+  console.log(`\n=== API INTEGRATION TESTS COMPLETE ===`);
   console.log(`Passed: ${passed}`);
   console.log(`Failed: ${failed}`);
 
@@ -135,4 +135,4 @@ async function runVercelIntegrationTests() {
   }
 }
 
-runVercelIntegrationTests();
+runApiIntegrationTests();

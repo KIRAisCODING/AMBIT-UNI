@@ -134,7 +134,7 @@ The known project stack includes:
 | ORM | Prisma |
 | Database | Neon PostgreSQL |
 | AI provider | DeepSeek (via OpenCode Go) |
-| Deployment | Vercel |
+| Deployment | Self-hosted via Cloudflare Tunnel |
 | Version control | GitHub |
 
 Known historical versions include Prisma 6.19.3. Always inspect the repository's current package files before assuming versions.
@@ -1135,11 +1135,7 @@ Do not use production users as test fixtures.
 
 # 18. DEPLOYMENT ARCHITECTURE
 
-Vercel is the known deployment platform.
-
-The production application is:
-
-`https://ambit-uni.vercel.app`
+The application is self-hosted and published on its own domain through a Cloudflare Tunnel.
 
 The current repository configuration must be inspected before assuming deployment behaviour.
 
@@ -1157,7 +1153,7 @@ A deployment must include:
 
 Never assume that a successful Git push means the intended code is live in production.
 
-Never assume that a successful Vercel build means the application works correctly.
+Never assume that a successful production build means the application works correctly.
 
 A deployment must be verified against the exact intended commit.
 

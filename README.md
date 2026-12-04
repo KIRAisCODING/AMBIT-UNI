@@ -32,6 +32,6 @@ For hosted PostgreSQL, set `DATABASE_URL` to the application connection string a
 
 ## Production
 
-For a single host such as Render, install dependencies with `npm ci --include=dev`, then run `npm run build`, `npm run db:migrate`, and `npm start`. The web app honors the hosting provider's `PORT`, and the API listens on port 3001 on loopback.
+AMBIT is self-hosted on one machine and published on its own domain through a Cloudflare Tunnel. Install dependencies with `npm ci --include=dev`, then run `npm run build`, `npm run db:migrate`, and `npm start`. The web app listens on `PORT` (default 3000), and the API listens on port 3001 on loopback.
 
-For Vercel, create two Next.js projects with root directories `apps/api` and `apps/web`. Set `API_ORIGIN` in the web project's build environment to the API project's reachable HTTPS origin. Configure `AUTH_URL` on the API project with the public web origin. Register that origin and its `/api/auth/callback/google` URL with Google.
+Point the tunnel's public hostname at `http://localhost:3000`. Set `AUTH_URL` in `apps/api/.env` to `https://your-domain.example`, and register `https://your-domain.example/api/auth/callback/google` as a redirect URI in Google Cloud.

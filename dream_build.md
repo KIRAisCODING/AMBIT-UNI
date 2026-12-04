@@ -1860,8 +1860,6 @@ Implemented via [QueryCoordinator.tsx](file:///C:/Users/bhave/OneDrive/Documents
 ```
 AMBIT-UNI/
 ├── package.json               # Root workspace scripts (concurrent dev, multi-tier build)
-├── vercel.json                # Vercel deployment routing (backend service + frontend rewrite)
-├── render.yaml                # Render deployment configuration
 ├── backend/                   # Next.js API & Database Service
 │   ├── app/api/               # App Router REST API endpoints
 │   │   ├── analytics/         # Productivity & completion analytics
