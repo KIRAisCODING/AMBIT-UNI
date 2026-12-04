@@ -1,4 +1,4 @@
-import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
  * context. Nothing in this module reads client-supplied workspace records.
  */
 
-export const BRAIN_MODEL = "gemini-3.5-flash";
+export const BRAIN_MODEL = "deepseek-v4.1-flash";
+const AI_ENDPOINT = "https://opencode.ai/inference/go/openai/v1/chat/completions";
 export const AI_TIMEOUT_MS = 15000;
 
 // Bounded retrieval limits keep prompts small and requests predictable.
@@ -541,35 +542,48 @@ export function sanitizeModelAnalysis(
 // Provider access (server-only)
 // ---------------------------------------------------------------------------
 
-let aiClient: GoogleGenAI | null = null;
-
-function getGeminiClient(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.warn("WARNING: GEMINI_API_KEY environment variable is not defined.");
-    }
-    aiClient = new GoogleGenAI({
-      apiKey: apiKey || "MOCK_KEY",
-      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-    });
-  }
-  return aiClient;
+export function isMockAiKey(): boolean {
+  const apiKey = process.env.OPENCODE_API_KEY;
+  return !apiKey || apiKey === "your-opencode-api-key" || apiKey === "MOCK_KEY";
 }
 
-export function isMockGeminiKey(): boolean {
-  const apiKey = process.env.GEMINI_API_KEY;
-  return (
-    !apiKey ||
-    apiKey === "your-gemini-api-key" ||
-    apiKey === "MY_GEMINI_API_KEY" ||
-    apiKey === "MOCK_KEY"
-  );
-}
+export type GenerateContentParams = {
+  model: string;
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  response_format?: { type: "json_object" };
+  /** Stable per conversation; OpenCode Go uses it to route requests. */
+  sessionId: string;
+};
 
 export type GenerateContentFn = (
-  params: GenerateContentParameters
+  params: GenerateContentParams
 ) => Promise<{ text?: string | null }>;
+
+export function createSessionId(...parts: string[]): string {
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+}
+
+async function requestCompletion({ sessionId, ...body }: GenerateContentParams) {
+  const response = await fetch(AI_ENDPOINT, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.OPENCODE_API_KEY}`,
+      "Content-Type": "application/json",
+      "User-Agent": "ambit/0.1",
+      "x-opencode-session": sessionId,
+    },
+    // Low effort keeps the reasoning model within AI_TIMEOUT_MS.
+    body: JSON.stringify({ ...body, reasoning_effort: "low" }),
+    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`AI request failed with status ${response.status}`);
+  }
+  const data = (await response.json()) as {
+    choices?: { message?: { content?: string | null } }[];
+  };
+  return { text: data.choices?.[0]?.message?.content };
+}
 
 let testGenerator: GenerateContentFn | null = null;
 
@@ -587,11 +601,7 @@ export function getGenerateContentFn(): GenerateContentFn {
   if (process.env.NODE_ENV === "test" && testGenerator) {
     return testGenerator;
   }
-  return (params) =>
-    getGeminiClient().models.generateContent({
-      ...params,
-      config: { ...params.config, abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS) },
-    });
+  return requestCompletion;
 }
 
 export async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

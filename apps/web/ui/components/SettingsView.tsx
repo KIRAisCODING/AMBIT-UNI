@@ -329,7 +329,7 @@ export default function SettingsView({
 
         </div>
 
-        {/* Right Col: Account & Gemini Intelligence Details */}
+        {/* Right Col: Account & DeepSeek Intelligence Details */}
         <div className="space-y-6">
           
           {/* Account Details Card */}
@@ -402,11 +402,11 @@ export default function SettingsView({
             </div>
           </div>
 
-          {/* Gemini AI Settings details */}
+          {/* DeepSeek AI Settings details */}
           <div className="bg-surface border border-border p-6 rounded-3xl canvas-shadow">
             <div className="flex items-center gap-2 text-xs font-bold text-textSecondary uppercase tracking-wider mb-4 border-b border-border pb-3">
               <Cpu size={20} />
-              <span>Gemini Intelligence Core</span>
+              <span>DeepSeek Intelligence Core</span>
             </div>
 
             <div className="space-y-4">
@@ -414,18 +414,18 @@ export default function SettingsView({
                 <h4 className="text-sm font-bold text-textPrimary flex items-center gap-1.5">
                   <span>Active AI Engine:</span>
                   <span className="bg-surfaceSecondary text-textPrimary text-[10px] font-mono px-2 py-0.5 rounded-full font-bold">
-                    gemini-2.5-flash
+                    deepseek-v4.1-flash
                   </span>
                 </h4>
                 <p className="text-[11px] text-textSecondary mt-1.5 leading-relaxed font-medium">
-                  AMBIT uses Google's latest high-speed multimodal reasoning model. The API key is securely handled on the server side and is never exposed to the client or browser, complying with security guidelines.
+                  AMBIT uses DeepSeek's high-speed reasoning model through OpenCode Go. The API key is securely handled on the server side and is never exposed to the client or browser, complying with security guidelines.
                 </p>
               </div>
 
               <div className="bg-surfaceSecondary/50 border border-border/40 p-4 rounded-xl space-y-2 text-xs text-textPrimary leading-relaxed font-medium">
                 <div className="font-bold flex items-center gap-1.5">
                   <BookOpen size={20} />
-                  <span>How Gemini enhances your External Brain:</span>
+                  <span>How DeepSeek enhances your External Brain:</span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-textSecondary pl-1">
                   <li><b>Semantic Extraction:</b> Automatically parses content to generate 10-word actionable smart summaries.</li>

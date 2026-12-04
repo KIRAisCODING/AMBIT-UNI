@@ -19,7 +19,7 @@ services:
         sync: false
       - key: AUTH_GOOGLE_SECRET
         sync: false
-      - key: GEMINI_API_KEY
+      - key: OPENCODE_API_KEY
         sync: false
       - key: AUTH_URL
         sync: false # Set to the public web origin, e.g., https://ambit-app.onrender.com

@@ -1,13 +1,13 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
-import { Type } from "@google/genai";
 import { NextResponse } from "next/server";
 import {
   AI_TIMEOUT_MS,
   BRAIN_MODEL,
   GROUNDING_INSTRUCTION,
   buildHeuristicAnalysis,
+  createSessionId,
   getGenerateContentFn,
-  isMockGeminiKey,
+  isMockAiKey,
   loadWorkspaceSnapshot,
   sanitizeModelAnalysis,
   withTimeout,
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     const snapshot = await loadWorkspaceSnapshot(userId);
     const fallback = buildHeuristicAnalysis(snapshot, content);
 
-    if (isMockGeminiKey()) {
+    if (isMockAiKey()) {
       return NextResponse.json({ ...fallback, grounded: true, mode: "heuristic" });
     }
 
@@ -81,38 +81,15 @@ ${GROUNDING_INSTRUCTION}`;
       const response = await withTimeout(
         getGenerateContentFn()({
           model: BRAIN_MODEL,
-          contents: `Type: ${typeof type === "string" && type ? type : "Note"}\nContent: <capture>${content}</capture>`,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                smartSummary: {
-                  type: Type.STRING,
-                  description: "A refined actionable summary or headline.",
-                },
-                suggestedTags: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: "2-3 highly relevant tags.",
-                },
-                suggestedArea: {
-                  type: Type.STRING,
-                  description: "One defined Area name, or null.",
-                },
-                suggestedProject: {
-                  type: Type.STRING,
-                  description: "One defined Project name, or null.",
-                },
-                suggestedSubProject: {
-                  type: Type.STRING,
-                  description: "One defined SubProject name, or null.",
-                },
-              },
-              required: ["smartSummary", "suggestedTags"],
+          messages: [
+            { role: "system", content: systemInstruction },
+            {
+              role: "user",
+              content: `Type: ${typeof type === "string" && type ? type : "Note"}\nContent: <capture>${content}</capture>`,
             },
-          },
+          ],
+          response_format: { type: "json_object" },
+          sessionId: createSessionId(userId, content),
         }),
         AI_TIMEOUT_MS
       );

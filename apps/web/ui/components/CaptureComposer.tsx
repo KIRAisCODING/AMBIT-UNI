@@ -325,7 +325,7 @@ export default function CaptureComposer({ onCapture, hierarchy, activeTab, onUpd
                   ? 'bg-pill-active text-pill-active-text hover:opacity-90'
                   : 'bg-pill text-textSecondary hover:opacity-90'
                 }`}
-              title="Toggle Gemini Auto-Tag & Auto-Categorization"
+              title="Toggle DeepSeek Auto-Tag & Auto-Categorization"
             >
               <Sparkles size={20} className={aiEnabled ? 'text-yellow-400' : 'text-textSecondary'} />
               <span>AI {aiEnabled ? 'Active' : 'Off'}</span>
@@ -400,7 +400,7 @@ export default function CaptureComposer({ onCapture, hierarchy, activeTab, onUpd
             className="w-full bg-transparent border-none focus:ring-0 text-base md:text-lg p-4 pb-2 resize-none placeholder:text-textMuted/60 min-h-[96px] text-textPrimary outline-none"
             placeholder={
               isAnalyzing
-                ? "Gemini is analyzing your thought..."
+                ? "DeepSeek is analyzing your thought..."
                 : `Capture a ${type.toLowerCase()} idea... (Shift+Enter for new line)`
             }
             rows={3}

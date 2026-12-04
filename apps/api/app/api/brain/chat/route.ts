@@ -5,9 +5,10 @@ import {
   BRAIN_MODEL,
   GROUNDING_INSTRUCTION,
   buildHeuristicChatAnswer,
+  createSessionId,
   formatWorkspaceData,
   getGenerateContentFn,
-  isMockGeminiKey,
+  isMockAiKey,
   loadWorkspaceSnapshot,
   parseChatMessages,
   withTimeout,
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
     const lastUserMessage =
       [...messages].reverse().find((message) => message.role === "user")?.text ?? "";
 
-    if (isMockGeminiKey()) {
+    if (isMockAiKey()) {
       return NextResponse.json({
         text: buildHeuristicChatAnswer(snapshot, lastUserMessage),
         grounded: true,
@@ -57,18 +58,16 @@ Instructions:
 6. If the workspace is empty, say so and suggest capturing a thought, without inventing records.
 7. Keep the tone minimal, professional, modern, and friendly.`;
 
-    // Convert sanitized messages array to Gemini contents
-    const contents = messages.map((message) => ({
-      role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.text }],
-    }));
-
     try {
       const response = await withTimeout(
         getGenerateContentFn()({
           model: BRAIN_MODEL,
-          contents,
-          config: { systemInstruction },
+          messages: [
+            { role: "system", content: systemInstruction },
+            ...messages.map((message) => ({ role: message.role, content: message.text })),
+          ],
+          // The first message identifies the conversation across its turns.
+          sessionId: createSessionId(userId, messages[0].text),
         }),
         AI_TIMEOUT_MS
       );

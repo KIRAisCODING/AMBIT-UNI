@@ -5,7 +5,7 @@
  *  - reject unauthenticated requests,
  *  - build context only from the authenticated user's database records,
  *    ignoring client-supplied `items`,
- *  - behave deterministically when GEMINI_API_KEY is missing,
+ *  - behave deterministically when OPENCODE_API_KEY is missing,
  *  - fall back to the same heuristics when the SDK throws or times out,
  *  - never leak raw SDK error details,
  *  - only suggest hierarchy destinations owned by the current user.
@@ -17,7 +17,7 @@ const path = require('path');
 
 process.env.NODE_ENV = 'test';
 // Force the deterministic path unless a test explicitly opts into a stub.
-process.env.GEMINI_API_KEY = '';
+process.env.OPENCODE_API_KEY = '';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -214,7 +214,7 @@ async function run() {
     // Section 3: SDK failure degrades without leaking details
     // -------------------------------------------------------------
     console.log('\n--- Section 3: Provider failure fallback ---');
-    process.env.GEMINI_API_KEY = 'test-non-mock-key';
+    process.env.OPENCODE_API_KEY = 'test-non-mock-key';
     let generatorCalls = 0;
     workspace.__setTestGenerator(async () => {
       generatorCalls++;
@@ -266,7 +266,7 @@ async function run() {
     const chatStubData = await chatStub.json();
     assert(chatStubData.text === 'STUB-MODEL-ANSWER', 'Chat returns the stubbed model completion');
     assert(capturedChatParams !== null, 'Chat provider call captured');
-    const chatInstruction = capturedChatParams?.config?.systemInstruction || '';
+    const chatInstruction = capturedChatParams?.messages[0].content || '';
     assert(chatInstruction.includes('ALPHA-ONLY-TASK'), "Provider prompt contains owner's records");
     assert(!chatInstruction.includes('BETA-SECRET'), 'Provider prompt contains no other-tenant records');
     assert(
@@ -276,7 +276,7 @@ async function run() {
     );
     assert(chatInstruction.includes('<workspace_data>'), 'Workspace data is delimited as data');
     assert(
-      !JSON.stringify(capturedChatParams.contents).includes('forged'),
+      !JSON.stringify(capturedChatParams.messages.slice(1)).includes('forged'),
       'Provider contents contain only chat messages, not client items'
     );
 
@@ -303,7 +303,7 @@ async function run() {
     assert(analyzeStubData.suggestedProject === null, 'Analyze nulls a non-owned project from the model');
     assert(analyzeStubData.suggestedSubProject === null, 'Analyze nulls a non-owned subproject from the model');
     assert(!JSON.stringify(analyzeStubData).includes('Beta'), 'Analyze response leaks no other-tenant names');
-    const analyzeInstruction = capturedAnalyzeParams?.config?.systemInstruction || '';
+    const analyzeInstruction = capturedAnalyzeParams?.messages[0].content || '';
     assert(analyzeInstruction.includes('Alpha Area'), 'Analyze prompt lists owned areas');
     assert(!analyzeInstruction.includes('Beta Area'), 'Analyze prompt lists no other-tenant areas');
 
@@ -325,7 +325,7 @@ async function run() {
     assert(analyzeOwnedData.suggestedArea === 'Alpha Area', 'Analyze derives area from the owned project');
 
     workspace.__setTestGenerator(null);
-    process.env.GEMINI_API_KEY = '';
+    process.env.OPENCODE_API_KEY = '';
 
     // -------------------------------------------------------------
     // Section 5: Input validation

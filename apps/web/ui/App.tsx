@@ -110,7 +110,7 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [chatOpen, sidebarOpen]);
 
-  // 1. Capture new concepts (with Gemini Integration!)
+  // 1. Capture new concepts (with DeepSeek Integration!)
   const handleCaptureItem = async (
     newItem: Omit<BrainItem, 'id' | 'createdAt'>, 
     runAI: boolean

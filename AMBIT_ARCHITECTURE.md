@@ -133,7 +133,7 @@ The known project stack includes:
 | Authentication | Auth.js v5 |
 | ORM | Prisma |
 | Database | Neon PostgreSQL |
-| AI provider | Gemini |
+| AI provider | DeepSeek (via OpenCode Go) |
 | Deployment | Vercel |
 | Version control | GitHub |
 
@@ -986,7 +986,7 @@ Do not expose one user's information to another user or to an unrelated model co
 
 Avoid coupling product logic to one model provider.
 
-Gemini is the known current AI provider.
+DeepSeek, accessed through OpenCode Go, is the known current AI provider.
 
 Future providers may include other hosted models or self-hosted models.
 

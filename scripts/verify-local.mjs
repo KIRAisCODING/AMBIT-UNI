@@ -65,7 +65,7 @@ async function runDatabaseSuite() {
   url.username = 'ambit_test';
   url.password = password;
   url.pathname = database;
-  const env = { ...process.env, DATABASE_URL: url.href, DIRECT_URL: url.href, GEMINI_API_KEY: '' };
+  const env = { ...process.env, DATABASE_URL: url.href, DIRECT_URL: url.href, OPENCODE_API_KEY: '' };
   const run = (command, args) => execFileSync(command, args, { env, stdio: 'inherit' });
   run('npm', ['run', 'db:migrate']);
   run('npm', ['exec', '--workspace', '@ambit/api', '--', 'prisma', 'generate']);
