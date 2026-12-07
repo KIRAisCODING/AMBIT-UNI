@@ -22,6 +22,9 @@ export interface CreateTaskInput {
 }
 
 export function useTasks(filterParams?: { areaId?: string; projectId?: string; subProjectId?: string }) {
+  // Destructured so the fetch callback depends on primitives, not on the
+  // identity of the params object (callers create it inline on every render).
+  const { areaId, projectId, subProjectId } = filterParams ?? {};
   const [tasks, setTasks] = useState<ReturnType<typeof normalizeTask>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +34,9 @@ export function useTasks(filterParams?: { areaId?: string; projectId?: string; s
     try {
       setIsLoading(true);
       setError(null);
-      const data = await apiClient.get<any[]>('/api/tasks', { params: filterParams });
+      const data = await apiClient.get<any[]>('/api/tasks', {
+        params: { areaId, projectId, subProjectId },
+      });
       const normalized = (data || []).map(normalizeTask);
       setTasks(normalized);
     } catch (err: any) {
@@ -40,7 +45,7 @@ export function useTasks(filterParams?: { areaId?: string; projectId?: string; s
     } finally {
       setIsLoading(false);
     }
-  }, [filterParams?.areaId, filterParams?.projectId, filterParams?.subProjectId]);
+  }, [areaId, projectId, subProjectId]);
 
   useEffect(() => {
     fetchTasks();

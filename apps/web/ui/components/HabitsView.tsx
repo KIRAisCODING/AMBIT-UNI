@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Plus, Check, Trash2, Award, Zap, CalendarDays, Edit2, History, X, Sparkles, ChevronRight, BarChart3, AlertCircle, RefreshCw
+  Plus, Check, Trash2, Award, Zap, CalendarDays, Edit2, X, RefreshCw
 } from 'lucide-react';
 import { Habit, AreaHierarchy } from '../types';
 
@@ -55,7 +55,6 @@ export default function HabitsView({
   // State for new habit form
   const [newHabitName, setNewHabitName] = useState('');
   const [frequency, setFrequency] = useState<'daily' | 'weekly'>('daily');
-  const [newHabitNotes, setNewHabitNotes] = useState('');
   const [newHabitWeekdays, setNewHabitWeekdays] = useState<number[]>([]);
   const [editWeekdays, setEditWeekdays] = useState<number[]>([]);
   const [savingWeekdays, setSavingWeekdays] = useState(false);
@@ -71,25 +70,27 @@ export default function HabitsView({
 
   // Sync selectedHabit with updated habits prop (to handle state changes live)
   useEffect(() => {
-    if (selectedHabit) {
-      const current = habits.find(h => h.id === selectedHabit.id);
-      if (current) {
-        setSelectedHabit(current);
-      } else {
-        setSelectedHabit(null);
-      }
-    }
+    setSelectedHabit((prev) => {
+      if (!prev) return prev;
+      return habits.find((h) => h.id === prev.id) ?? null;
+    });
   }, [habits]);
 
   // Prepopulate the edit panel's weekday selection from the habit.
+  // Deps are primitives only: the habit id and a serialized weekday list, so the
+  // effect cannot re-run on every render from a fresh array reference.
+  const selectedHabitId = selectedHabit?.id ?? null;
+  const selectedWeekdaysKey = Array.isArray(selectedHabit?.weekdays)
+    ? selectedHabit.weekdays.join(',')
+    : '';
+
   useEffect(() => {
-    if (selectedHabit) {
-      setEditWeekdays(
-        Array.isArray(selectedHabit.weekdays) ? [...selectedHabit.weekdays] : []
-      );
-      setWeekdayError('');
-    }
-  }, [selectedHabit?.id, selectedHabit?.weekdays?.join(',')]);
+    if (!selectedHabitId) return;
+    setEditWeekdays(
+      selectedWeekdaysKey ? selectedWeekdaysKey.split(',').map(Number) : []
+    );
+    setWeekdayError('');
+  }, [selectedHabitId, selectedWeekdaysKey]);
 
   // Generate last 7 days for weekly matrix
   const getLast7Days = () => {
@@ -114,7 +115,6 @@ export default function HabitsView({
   const handleOpenAddForm = (areaId?: string) => {
     setSelectedAreaId(areaId || '');
     setNewHabitName('');
-    setNewHabitNotes('');
     setFrequency('daily');
     setNewHabitWeekdays([]);
     setShowAddForm(true);
@@ -619,7 +619,6 @@ export default function HabitsView({
                             return <div key={`empty-${idx}`} className="p-1" />;
                           }
                           
-                          const cellDate = new Date(year, month, dayNum);
                           // Adjust for timezone string splitting
                           const localDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
                           const isCompleted = selectedHabit.completedDays?.includes(localDateStr);

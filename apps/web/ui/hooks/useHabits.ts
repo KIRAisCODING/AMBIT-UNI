@@ -17,6 +17,9 @@ export interface CreateHabitInput {
 }
 
 export function useHabits(filterParams?: { areaId?: string }) {
+  // Destructured so the fetch callback depends on a primitive, not on the
+  // identity of the params object (callers create it inline on every render).
+  const { areaId } = filterParams ?? {};
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export function useHabits(filterParams?: { areaId?: string }) {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await apiClient.get<any[]>('/api/habits', { params: filterParams });
+      const data = await apiClient.get<any[]>('/api/habits', { params: { areaId } });
       setHabits((data || []).map(mapBackendHabitToFrontend));
     } catch (err: any) {
       console.error('Failed to load habits:', err);
@@ -34,7 +37,7 @@ export function useHabits(filterParams?: { areaId?: string }) {
     } finally {
       setIsLoading(false);
     }
-  }, [filterParams?.areaId]);
+  }, [areaId]);
 
   useEffect(() => {
     fetchHabits();

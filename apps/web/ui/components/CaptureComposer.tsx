@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ChevronDown, ArrowUp, X, Sparkles, AlertCircle
+  ChevronDown, ArrowUp, X, Sparkles
 } from 'lucide-react';
 import { ItemType, BrainItem, AreaHierarchy } from '../types';
 
@@ -68,7 +68,9 @@ export default function CaptureComposer({ onCapture, hierarchy, activeTab, onUpd
       setSubProjectId('');
       setAssignment('later');
     }
-  }, [item?.id]);
+    // `item` is read throughout this effect; the currentItemIdRef guard makes
+    // re-running it idempotent, so depending on the object cannot loop.
+  }, [item]);
 
   // IDs are the source of truth.  Derived options can therefore never cross a
   // parent boundary, even when names happen to be duplicated.
@@ -163,7 +165,6 @@ export default function CaptureComposer({ onCapture, hierarchy, activeTab, onUpd
     e.preventDefault();
     if (!newItemName.trim()) return;
     const name = newItemName.trim();
-    const currentArea = currentAreaNode;
     const currentProj = currentProjectNode;
     if (currentProj?.subProjects.some(sp => sp.name.toLowerCase() === name.toLowerCase())) {
       setErrorMsg('Subproject already exists.');
