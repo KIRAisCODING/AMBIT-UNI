@@ -30,7 +30,7 @@ test("refuses to run without TEST_DATABASE_URL", async () => {
 
 test("refuses a URL whose database name is not a test database", async () => {
   await assert.rejects(
-    () => assertTestDatabase("postgresql://ambit:pw@127.0.0.1:5432/ambit"),
+    () => assertTestDatabase("postgresql://user:secret@db-host/ambit"),
     {
       name: "TestDatabaseGuardError",
       message: /does not end in _test/,

@@ -28,13 +28,6 @@ function configuredOrigins(): string[] {
     }
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    for (const port of ["3000", "3200"]) {
-      origins.add(`http://localhost:${port}`);
-      origins.add(`http://127.0.0.1:${port}`);
-    }
-  }
-
   return [...origins];
 }
 
@@ -44,6 +37,20 @@ function originOf(value: string | null): string | null {
     return new URL(value).origin;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Development only: the dev runner picks whichever loopback port is free, so the
+ * port is not known ahead of time and must not be pinned here.
+ */
+function isDevelopmentLocalhost(origin: string): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  } catch {
+    return false;
   }
 }
 
@@ -64,13 +71,18 @@ export function proxy(request: NextRequest) {
       originOf(request.headers.get("origin")) ?? originOf(request.headers.get("referer"));
 
     if (!candidate) return forbidden("missing-origin");
-    if (!allowed.includes(candidate)) return forbidden("untrusted-origin");
+    if (!allowed.includes(candidate) && !isDevelopmentLocalhost(candidate)) {
+      return forbidden("untrusted-origin");
+    }
   }
 
-  // CORS: echo only known origins. The browser app is served same-origin through
-  // the tunnel, so this exists purely for local development against the API port.
+  // CORS: echo only known origins. The browser app is served same-origin in
+  // production, so this exists purely for local development against the API.
   const requestOrigin = originOf(request.headers.get("origin"));
-  const echoed = requestOrigin && allowed.includes(requestOrigin) ? requestOrigin : null;
+  const echoed =
+    requestOrigin && (allowed.includes(requestOrigin) || isDevelopmentLocalhost(requestOrigin))
+      ? requestOrigin
+      : null;
 
   const response =
     request.method === "OPTIONS"

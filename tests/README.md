@@ -23,7 +23,7 @@ The guard refuses to run unless **both** are true:
    in `_test`.
 
 ```bash
-export TEST_DATABASE_URL="postgresql://ambit:pw@127.0.0.1:5432/ambit_test"
+export TEST_DATABASE_URL="postgresql://USER:PASSWORD@DATABASE_HOST/ambit_test"
 npm test
 ```
 
