@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET() {
   try {
@@ -31,9 +32,7 @@ export async function GET() {
 
     return NextResponse.json(settings);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/settings", error);
   }
 }
 
@@ -72,8 +71,6 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json(settings);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/settings", error);
   }
 }

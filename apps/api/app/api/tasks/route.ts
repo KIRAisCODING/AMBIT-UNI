@@ -11,6 +11,7 @@ import {
   toUtcEndOfDay,
 } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export type TaskWithResponseRelations = Prisma.TaskGetPayload<{
   include: {
@@ -218,9 +219,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(mappedTasks);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tasks", error);
   }
 }
 
@@ -387,8 +386,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json(mapTaskToResponse(task), { status: 201 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tasks", error);
   }
 }

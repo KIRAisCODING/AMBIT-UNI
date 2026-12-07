@@ -8,6 +8,7 @@ import {
 } from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime, toUtcStartOfDay } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(req: Request) {
   try {
@@ -61,9 +62,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(mapped);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/habits", error);
   }
 }
 
@@ -222,8 +221,6 @@ export async function POST(req: Request) {
     const mapped = mapHabitToResponse(habit, { timeZone });
     return NextResponse.json(mapped, { status: 201 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/habits", error);
   }
 }

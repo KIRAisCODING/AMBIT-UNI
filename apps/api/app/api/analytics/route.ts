@@ -4,6 +4,7 @@ import { TaskStatus, HabitFrequency, ProjectStatus, CaptureStatus } from "@prism
 import { getUserLocalToday, addDaysToDateOnly } from "@/lib/dateUtils";
 import { parseHabitDescription, isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(req: Request) {
   try {
@@ -452,9 +453,6 @@ export async function GET(req: Request) {
       nextWeekSuggestions: nextWeekSuggestions.slice(0, 4),
     });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
-      { status: 500 },
-    );
+    return serverError("/api/analytics", error);
   }
 }

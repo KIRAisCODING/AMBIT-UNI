@@ -5,6 +5,7 @@ import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import { isValidDateOnly, parseISODateTime } from "@/lib/dateUtils";
 import { mapTaskToResponse } from "../route";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(
   req: Request,
@@ -32,9 +33,7 @@ export async function GET(
 
     return NextResponse.json(mapTaskToResponse(task));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tasks/[id]", error);
   }
 }
 
@@ -220,9 +219,7 @@ export async function PATCH(
 
     return NextResponse.json(mapTaskToResponse(updatedTask));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tasks/[id]", error);
   }
 }
 
@@ -251,8 +248,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tasks/[id]", error);
   }
 }

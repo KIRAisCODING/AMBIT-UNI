@@ -1,6 +1,7 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function DELETE(
   req: Request,
@@ -27,9 +28,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/tags/[id]", error);
   }
 }
 

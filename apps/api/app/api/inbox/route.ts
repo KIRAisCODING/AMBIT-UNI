@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { CaptureStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { normalizeCaptureIntent, serializeCapture } from "./captureIntent";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(req: Request) {
   try {
@@ -36,9 +37,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(mapped);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox", error);
   }
 }
 
@@ -81,8 +80,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json(serializeCapture(capture), { status: 201 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox", error);
   }
 }

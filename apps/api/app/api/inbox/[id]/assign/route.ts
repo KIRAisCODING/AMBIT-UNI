@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import { CaptureStatus, PromotedType, TaskStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 /**
  * Backward-compatible adapter for frontend callers assigning hierarchy.
@@ -125,8 +126,6 @@ export async function PATCH(
 
     return NextResponse.json({ error: "Entity not found" }, { status: 404 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]/assign", error);
   }
 }

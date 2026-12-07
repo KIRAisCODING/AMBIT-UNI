@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import { isValidDateOnly, getUserLocalToday } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function POST(
   req: Request,
@@ -69,9 +70,7 @@ export async function POST(
       date: dateStr,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/habits/[id]/uncheck", error);
   }
 }
 
