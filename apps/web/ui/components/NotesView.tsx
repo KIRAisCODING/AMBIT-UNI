@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  FileText, Plus, Pin, Archive, Trash2, Search, Tag, Folder, Sparkles, X, Edit3, Eye
+  FileText, Plus, Pin, Archive, Trash2, Search, Tag, Folder, X, Edit3, Eye
 } from 'lucide-react';
 import { Note, AreaHierarchy } from '../types';
 import { useNotes } from '../hooks/useNotes';
@@ -37,7 +37,7 @@ export default function NotesView({
   const [newContent, setNewContent] = useState('');
   const [newAreaId, setNewAreaId] = useState(initialAreaId || '');
   const [newProjectId, setNewProjectId] = useState(initialProjectId || '');
-  const [newSubProjectId, setNewSubProjectId] = useState('');
+  const [newSubProjectId] = useState('');
   const [newTags, setNewTags] = useState<string[]>([]);
   const [tagInput, setNewTagInput] = useState('');
   const [previewMode, setPreviewMode] = useState(false);

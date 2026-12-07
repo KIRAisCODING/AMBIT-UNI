@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, ArrowRight, ArrowLeft, X, Check, Compass } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { ArrowRight, ArrowLeft, X, Check, Compass } from 'lucide-react';
 import { ActiveTab } from '../types';
 
 interface ProductTourProps {
@@ -27,7 +27,6 @@ function ActiveProductTour({
   onUpdateSettings,
   setActiveTab,
   setSelectedSubProject,
-  sidebarOpen,
   setSidebarOpen
 }: Omit<ProductTourProps, 'onboardingCompleted'>) {
   const [step, setStep] = useState<number>(-1); // -1: Welcome modal, 0 to 11: Tour steps, 12: Final modal
@@ -35,8 +34,9 @@ function ActiveProductTour({
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0, arrowDir: 'top' });
 
-  // Steps definition
-  const steps: TourStep[] = [
+  // Steps definition — memoized so the identity is stable across renders and the
+  // effects below (which read it) do not re-run on every render.
+  const steps: TourStep[] = useMemo(() => [
     {
       title: "Welcome to Ambit",
       description: "Ambit is built around a simple workflow: Capture → Organize → Execute → Review. You don't need to decide where something belongs the moment you think of it.",
@@ -151,7 +151,7 @@ function ActiveProductTour({
       description: "Don't try to organize your entire life upfront. Capture what matters. Organize it when you're ready. Then execute.\n\nCAPTURE → INBOX → ORGANIZE → AREA → PROJECT → SUBPROJECT → TASK → EXECUTE → REVIEW\n\nHelp shape Ambit: Once you've used Ambit for a while, you can send feedback from Settings.",
       placement: "center"
     }
-  ];
+  ], [setActiveTab, setSelectedSubProject, setSidebarOpen]);
 
   // Start tour handler
   const handleStart = () => {
@@ -159,9 +159,9 @@ function ActiveProductTour({
   };
 
   // Close tour handler
-  const handleDismiss = () => {
+  const handleDismiss = useCallback(() => {
     onUpdateSettings({ onboardingCompleted: true });
-  };
+  }, [onUpdateSettings]);
 
   // Step transitions
   const handleNext = () => {
@@ -181,7 +181,7 @@ function ActiveProductTour({
   };
 
   // Position recalculation logic
-  const updateBounds = () => {
+  const updateBounds = useCallback(() => {
     if (step < 0 || step >= steps.length) {
       setTargetRect(null);
       return;
@@ -195,7 +195,7 @@ function ActiveProductTour({
       }
     }
     setTargetRect(null);
-  };
+  }, [step, steps]);
 
   // Sync side effects
   useEffect(() => {
@@ -223,7 +223,7 @@ function ActiveProductTour({
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
     };
-  }, [step]);
+  }, [step, steps, updateBounds]);
 
   // Calculate tooltip placement dynamically
   useEffect(() => {
@@ -276,7 +276,7 @@ function ActiveProductTour({
     }
 
     setTooltipPos({ top, left, arrowDir });
-  }, [targetRect, step]);
+  }, [targetRect, step, steps]);
 
   // Keyboard accessibility listeners (Escape to skip)
   useEffect(() => {
@@ -287,7 +287,7 @@ function ActiveProductTour({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [handleDismiss]);
 
   // Welcome Step (-1) Modal Card
   if (step === -1) {

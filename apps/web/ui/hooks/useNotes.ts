@@ -14,6 +14,9 @@ export interface CreateNoteInput {
 }
 
 export function useNotes(filterParams?: { areaId?: string; projectId?: string; subProjectId?: string }) {
+  // Destructured so the fetch callback depends on primitives, not on the
+  // identity of the params object (callers create it inline on every render).
+  const { areaId, projectId, subProjectId } = filterParams ?? {};
   const [notes, setNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +26,9 @@ export function useNotes(filterParams?: { areaId?: string; projectId?: string; s
     try {
       setIsLoading(true);
       setError(null);
-      const data = await apiClient.get<Note[]>('/api/notes', { params: filterParams });
+      const data = await apiClient.get<Note[]>('/api/notes', {
+        params: { areaId, projectId, subProjectId },
+      });
       setNotes(data || []);
     } catch (err: any) {
       console.error('Failed to fetch notes:', err);
@@ -31,7 +36,7 @@ export function useNotes(filterParams?: { areaId?: string; projectId?: string; s
     } finally {
       setIsLoading(false);
     }
-  }, [filterParams?.areaId, filterParams?.projectId, filterParams?.subProjectId]);
+  }, [areaId, projectId, subProjectId]);
 
   useEffect(() => {
     fetchNotes();

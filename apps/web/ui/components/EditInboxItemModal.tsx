@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Folder, Calendar, Tag, AlertCircle } from 'lucide-react';
 import { BrainItem, ItemType, AreaHierarchy, TaskStatus, TaskPriority } from '../types';
 
 interface EditInboxItemModalProps {
   item: BrainItem;
   hierarchy: AreaHierarchy[];
-  isOpen?: boolean;
   /**
    * Explicit opt-in for Task-specific fields (description, status, priority and
    * separate due/scheduled dates). Other modal uses leave this off and keep the
@@ -31,7 +30,6 @@ const toDateInputValue = (value?: string | null): string => {
 export default function EditInboxItemModal({
   item,
   hierarchy = [],
-  isOpen,
   taskFields = false,
   onSave,
   onClose,
@@ -47,7 +45,7 @@ export default function EditInboxItemModal({
   const [dueDate, setDueDate] = useState(toDateInputValue(item.dueDate));
 
   // Helper to resolve hierarchy IDs from item
-  const resolveInitialHierarchy = (targetItem: BrainItem) => {
+  const resolveInitialHierarchy = useCallback((targetItem: BrainItem) => {
     let resolvedAreaId = targetItem.areaId || '';
     const containingArea = taskFields && !resolvedAreaId
       ? hierarchy.find((area) => area.projects.some((project) =>
@@ -81,7 +79,7 @@ export default function EditInboxItemModal({
     }
 
     return { areaId: resolvedAreaId, projectId: resolvedProjectId, subProjectId: resolvedSubProjectId };
-  };
+  }, [hierarchy, taskFields]);
 
   const initialHierarchy = resolveInitialHierarchy(item);
 
@@ -119,7 +117,10 @@ export default function EditInboxItemModal({
       setProjectId(resolved.projectId);
       setSubProjectId(resolved.subProjectId);
     }
-  }, [item.id, item.tags]);
+    // `item` is the value this effect copies into form state, and
+    // resolveInitialHierarchy is memoized on [hierarchy, taskFields], so the
+    // effect re-syncs only when the item object itself changes.
+  }, [item, resolveInitialHierarchy]);
 
   // Cascading options
   const selectedArea = hierarchy.find(a => a.id === areaId);

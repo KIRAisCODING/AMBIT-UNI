@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
-  Sparkles, Trash2, Database, HelpCircle, BookOpen, KeyRound, AlertTriangle, 
-  Eye, Laptop, Sun, Moon, Keyboard, Bell, User, Check, ShieldCheck, Cpu, Compass
+  Sparkles, Database, BookOpen, AlertTriangle, 
+  Eye, Sun, Moon, Keyboard, Bell, User, ShieldCheck, Cpu, Compass
 } from 'lucide-react';
 import FeedbackModal from './FeedbackModal';
 
@@ -59,7 +59,6 @@ export default function SettingsView({
   const [calendarSync, setCalendarSync] = useState(settings?.calendarSync ?? false);
   const [userName, setUserName] = useState(settings?.userName ?? 'Senior Product Designer');
   const [userEmail, setUserEmail] = useState(settings?.userEmail ?? 'architect@ambit.ai');
-  const [autoArchive, setAutoArchive] = useState(true);
 
   // Sync state with settings when loaded asynchronously
   React.useEffect(() => {
@@ -342,6 +341,11 @@ export default function SettingsView({
             <div className="space-y-4 pt-1">
               <div className="flex items-center gap-3">
                 {user?.image ? (
+                  // Kept as a plain <img>: the avatar URL comes from the user's Google
+                  // profile and can point at hosts we do not control, so next/image
+                  // (which requires every remote host in remotePatterns) would throw
+                  // at runtime for accounts whose image host is not pre-configured.
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={user.image}
                     alt={userName}

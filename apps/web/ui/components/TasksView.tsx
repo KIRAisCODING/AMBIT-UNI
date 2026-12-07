@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { 
-  CheckSquare, Plus, Search, Tag, Folder, AlertCircle, CheckCircle2, Circle, 
-  Trash2, Edit2, Calendar, Sparkles, X, ChevronRight, ArrowRight
+  CheckSquare, Plus, Search, Folder, CheckCircle2, Circle, 
+  Trash2, Edit2, Calendar, X, ArrowRight
 } from 'lucide-react';
-import { Task, BrainItem, AreaHierarchy, TaskPriority, TaskStatus } from '../types';
+import { Task, BrainItem, AreaHierarchy, TaskPriority } from '../types';
 import EditInboxItemModal from './EditInboxItemModal';
 
 interface TasksViewProps {

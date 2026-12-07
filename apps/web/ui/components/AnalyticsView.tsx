@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  TrendingUp, Sparkles, AlertCircle, Calendar, Check, X, 
-  Folder, BookOpen, Briefcase, Clock, Flame, Compass, ChevronDown, CheckCircle2
+  Sparkles, AlertCircle, Calendar, Check, X, 
+  Folder, BookOpen, Flame, Compass, ChevronDown, CheckCircle2
 } from 'lucide-react';
 import { BrainItem, Habit, AreaHierarchy, ActiveProjectMetric, AttentionAlert, NextWeekSuggestion } from '../types';
 import { useAnalytics } from '../hooks/useAnalytics';
@@ -217,7 +217,7 @@ export default function AnalyticsView({
     return { weeks, startDate, today };
   };
 
-  const { weeks, startDate, today } = getHeatmapWeeks();
+  const { weeks, today } = getHeatmapWeeks();
 
   // Find Month labels to display on top
   const getMonthLabels = () => {
@@ -429,7 +429,7 @@ export default function AnalyticsView({
                   No Areas or completed work yet. Create an Area and add a Task to see your life-focus balance here.
                 </div>
               ) : (
-                activeAreas.map((area, idx) => {
+                activeAreas.map((area) => {
                   const pct = getAreaProgress(area);
                   return (
                     <div key={area} className="group/item">

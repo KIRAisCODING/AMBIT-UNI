@@ -1,5 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import { Hanken_Grotesk, Inter } from "next/font/google";
 import "@/ui/index.css";
+
+// Self-hosted through next/font: the same two families (Inter for body,
+// Hanken Grotesk for headlines) are now downloaded at build time and served
+// from /_next/static instead of being requested from fonts.googleapis.com on
+// every page load. The CSS variables are consumed by ui/index.css.
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const hankenGrotesk = Hanken_Grotesk({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-hanken-grotesk",
+});
 
 export const metadata: Metadata = {
   title: "AMBIT | External Brain",
@@ -16,19 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="light">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Hanken+Grotesk:wght@600;700;800&display=swap"
-        />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        />
-      </head>
+    <html lang="en" className={`light ${inter.variable} ${hankenGrotesk.variable}`}>
       <body className="bg-[#EFEFEF] text-[#1b1c1c] min-h-screen">{children}</body>
     </html>
   );
