@@ -1,3 +1,4 @@
+import { safeConfirm } from "../lib/confirm";
 import React, { useState } from 'react';
 import { 
   Inbox as InboxIcon, Trash2, ArrowUpRight, Search, Sparkles, RefreshCw, RotateCcw, AlertCircle, CheckCircle2, FileText, CheckSquare
@@ -257,7 +258,15 @@ export default function InboxView({
                           <span>Restore</span>
                         </button>
                         <button
-                          onClick={() => deletePermanent(capture.id)}
+                          onClick={() => {
+                            if (
+                              safeConfirm(
+                                "Delete this capture permanently? This cannot be undone."
+                              )
+                            ) {
+                              void deletePermanent(capture.id);
+                            }
+                          }}
                           className="p-1.5 hover:bg-red-500/10 text-textSecondary hover:text-red-500 rounded-lg transition-colors cursor-pointer"
                           title="Delete permanently"
                         >

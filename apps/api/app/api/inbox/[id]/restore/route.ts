@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { CaptureStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { serializeCapture } from "@/app/api/inbox/captureIntent";
+import { serverError } from "@/lib/apiError";
 
 export async function PATCH(
   req: Request,
@@ -42,8 +43,6 @@ export async function PATCH(
       capture: serializeCapture(restored),
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]/restore", error);
   }
 }

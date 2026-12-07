@@ -2,6 +2,7 @@ import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { mapNoteToResponse } from "@/lib/noteUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function PATCH(
   req: Request,
@@ -53,9 +54,7 @@ export async function PATCH(
       note: mapNoteToResponse(updated),
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/notes/[id]/pin", error);
   }
 }
 

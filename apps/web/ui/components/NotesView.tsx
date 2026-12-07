@@ -1,3 +1,5 @@
+import { safeConfirm } from "../lib/confirm";
+import DataErrorNotice from "./DataErrorNotice";
 import React, { useState } from 'react';
 import { 
   FileText, Plus, Pin, Archive, Trash2, Search, Tag, Folder, Sparkles, X, Edit3, Eye
@@ -19,11 +21,13 @@ export default function NotesView({
   const {
     notes,
     isLoading,
+    error,
     createNote,
     updateNote,
     deleteNote,
     togglePin,
     archiveNote,
+    refreshNotes,
   } = useNotes();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,6 +116,9 @@ export default function NotesView({
 
   return (
     <div className="w-full max-w-[1440px] mx-auto animate-fade-in relative p-6 md:p-8 rounded-[32px] overflow-hidden border border-border/40 shadow-sm">
+      {error ? (
+        <DataErrorNotice title="Could not load notes" message={error} onRetry={refreshNotes} />
+      ) : null}
       {/* Background Gradient */}
       <div
         className="absolute inset-0 -z-10 bg-gradient-to-t from-surface/95 via-surface/80 to-surface/35 backdrop-blur-md pointer-events-none"
@@ -294,7 +301,12 @@ export default function NotesView({
                       <Archive size={14} />
                     </button>
                     <button
-                      onClick={() => deleteNote(note.id)}
+                      onClick={() => {
+                        const label = note.title?.trim() || note.content.slice(0, 40);
+                        if (safeConfirm(`Delete "${label}" permanently? This cannot be undone.`)) {
+                          void deleteNote(note.id);
+                        }
+                      }}
                       className="p-1 rounded hover:bg-red-500/10 text-textSecondary hover:text-red-500 transition-colors cursor-pointer"
                       title="Delete note"
                     >

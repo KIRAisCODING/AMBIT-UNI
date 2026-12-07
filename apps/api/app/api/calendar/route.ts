@@ -10,6 +10,7 @@ import {
 } from "@/lib/dateUtils";
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(req: Request) {
   try {
@@ -273,8 +274,6 @@ export async function GET(req: Request) {
       projectMilestones: mappedMilestones,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/calendar", error);
   }
 }

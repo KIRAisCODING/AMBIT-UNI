@@ -1,6 +1,7 @@
 import { authenticateAndRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 const VALID_CLARITY = [
   'Very confusing',
@@ -159,8 +160,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, id: feedback.id });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/feedback", error);
   }
 }

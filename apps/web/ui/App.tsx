@@ -72,8 +72,26 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
 
   // Hook integrations
   const { hierarchy, updateHierarchy, createSubProject } = useAreas();
-  const { tasks, items, createTask, updateTask, deleteTask, assignTask, reorderTasks, refreshTasks } = useTasks();
-  const { habits, addHabit, toggleHabitDay, deleteHabit, updateHabit } = useHabits();
+  const {
+    tasks,
+    items,
+    createTask,
+    updateTask,
+    deleteTask,
+    assignTask,
+    reorderTasks,
+    refreshTasks,
+    error: tasksError,
+  } = useTasks();
+  const {
+    habits,
+    addHabit,
+    toggleHabitDay,
+    deleteHabit,
+    updateHabit,
+    error: habitsError,
+    refreshHabits,
+  } = useHabits();
   const { scheduleTask, refreshCalendar } = useCalendar();
   const { createCapture, refreshCaptures } = useCaptures();
   const { createNote, notes, deleteNote } = useNotes();
@@ -311,6 +329,8 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
               await refreshCalendar();
             }}
             onAssignTask={handleAssignItem}
+            error={tasksError}
+            onRetry={refreshTasks}
           />
         );
       case 'Notes':
@@ -336,6 +356,8 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
               await refreshCalendar();
             }}
             onAssignTask={handleAssignItem}
+            error={tasksError}
+            onRetry={refreshTasks}
           />
         );
       case 'Habits':
@@ -347,6 +369,8 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
             onDeleteHabit={handleDeleteHabit}
             onUpdateHabit={handleUpdateHabit}
             hierarchy={hierarchy}
+            error={habitsError}
+            onRetry={refreshHabits}
           />
         );
       case 'Calendar':

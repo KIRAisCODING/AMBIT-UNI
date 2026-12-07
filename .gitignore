@@ -1,7 +1,22 @@
 node_modules/
 .next/
 dist/
-.env
-.env.local
 .DS_Store
 *.log
+
+# env files (examples stay tracked)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# local, host-specific throwaway scripts and their artifacts (screenshots included)
+scratch/
+
+# build/verification artifacts
+*.tsbuildinfo
+coverage/
+test-results/
+
+# deployment secrets
+deploy/credentials/

@@ -1,3 +1,4 @@
+import DataErrorNotice from "./DataErrorNotice";
 import React, { useState } from 'react';
 import {
   CalendarDays,
@@ -123,6 +124,7 @@ export default function CalendarView() {
   const {
     calendarData,
     isLoading,
+    error,
     scheduleTask,
     toggleTaskComplete,
     toggleHabitDay,
@@ -214,6 +216,9 @@ export default function CalendarView() {
 
   return (
     <div className="w-full max-w-[1440px] mx-auto animate-fade-in space-y-6 pb-12">
+      {error ? (
+        <DataErrorNotice title="Could not load the calendar" message={error} onRetry={refreshCalendar} />
+      ) : null}
       {/* 1. Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>

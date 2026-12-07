@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { verifyAndNormalizeTaskHierarchy } from "@/lib/verifyHierarchy";
 import { mapNoteToResponse } from "@/lib/noteUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 export async function GET(req: Request) {
   try {
@@ -108,9 +109,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(notes.map(mapNoteToResponse));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/notes", error);
   }
 }
 
@@ -214,8 +213,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json(mapNoteToResponse(note), { status: 201 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/notes", error);
   }
 }

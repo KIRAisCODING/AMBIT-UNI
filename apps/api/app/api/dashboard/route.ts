@@ -10,6 +10,7 @@ import {
 import { mapHabitToResponse } from "@/lib/habitUtils";
 import { isHabitScheduledOnDate } from "@/lib/habitSchedule";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 type TodayFocusCategory = "OVERDUE" | "DUE_TODAY" | "IN_PROGRESS";
 
@@ -429,8 +430,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json(responsePayload);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/dashboard", error);
   }
 }

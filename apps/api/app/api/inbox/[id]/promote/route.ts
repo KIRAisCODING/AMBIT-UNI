@@ -16,6 +16,7 @@ import {
 } from "@/lib/habitSchedule";
 import { isValidDateOnly, parseISODateTime } from "@/lib/dateUtils";
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiError";
 
 /**
  * Marker error for the losing side of the atomic capture status claim.
@@ -521,8 +522,6 @@ export async function POST(
         { status: 409 }
       );
     }
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]/promote", error);
   }
 }

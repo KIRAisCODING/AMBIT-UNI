@@ -6,6 +6,7 @@ import {
   normalizeCaptureIntent,
   serializeCapture,
 } from "@/app/api/inbox/captureIntent";
+import { serverError } from "@/lib/apiError";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -29,9 +30,7 @@ export async function GET(
 
     return NextResponse.json(serializeCapture(capture));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]", error);
   }
 }
 
@@ -94,9 +93,7 @@ export async function PATCH(
 
     return NextResponse.json(serializeCapture(updated));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]", error);
   }
 }
 
@@ -153,8 +150,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverError("/api/inbox/[id]", error);
   }
 }
