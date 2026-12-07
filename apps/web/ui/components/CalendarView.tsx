@@ -1,27 +1,16 @@
 import React, { useState } from 'react';
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Plus,
   Clock,
   Flag,
   CheckCircle2,
   Circle,
-  AlertTriangle,
   FolderKanban,
-  Flame,
-  Calendar as CalendarIcon,
   X,
   Layers,
-  ChevronDown,
 } from 'lucide-react';
-import {
-  CalendarResponse,
-  CalendarTaskItem,
-  CalendarHabitItem,
-  CalendarProjectMilestone,
-} from '../types';
+import { CalendarHabitItem } from '../types';
 import { useCalendar } from '../hooks/useCalendar';
 
 const toLocalDateString = (date: Date): string => {
@@ -49,7 +38,6 @@ export default function CalendarView() {
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
   const [backlogOpen, setBacklogOpen] = useState(false);
-  const [schedulingTaskId, setSchedulingTaskId] = useState<string | null>(null);
 
   // Month navigation helpers
   const paddedMonth = String(currentMonthIdx + 1).padStart(2, '0');
@@ -102,7 +90,7 @@ export default function CalendarView() {
   const weekMondayStr = addDays(selectedDateStr, -selDayOfWeek);
   const weekDays = [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const dStr = addDays(weekMondayStr, i);
-    const [y, m, d] = dStr.split('-').map(Number);
+    const d = Number(dStr.split('-')[2]);
     return {
       dateStr: dStr,
       dayNum: d,
@@ -122,11 +110,9 @@ export default function CalendarView() {
   // Hook integration
   const {
     calendarData,
-    isLoading,
     scheduleTask,
     toggleTaskComplete,
     toggleHabitDay,
-    refreshCalendar,
   } = useCalendar(visibleStart, visibleEnd);
 
   const monthName = new Date(currentYear, currentMonthIdx, 1).toLocaleDateString(undefined, {
@@ -413,7 +399,7 @@ export default function CalendarView() {
                 {calendarGrid.map((slot) => {
                   const isToday = slot.dateStr === todayStr;
                   const isSelected = slot.dateStr === selectedDateStr;
-                  const { plannedTasks, deadlineTasks, completedHabits, dateMilestones } =
+                  const { plannedTasks, deadlineTasks, completedHabits } =
                     getItemsForDate(slot.dateStr);
 
                   // Unique task set for cell

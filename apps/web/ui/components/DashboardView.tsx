@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Inbox,
   AlertTriangle,
   Clock,
   CheckCircle2,
@@ -9,9 +8,6 @@ import {
   Flame,
   ChevronRight,
   FolderKanban,
-  Sparkles,
-  ArrowRight,
-  Plus,
 } from 'lucide-react';
 import { useDashboard } from '../hooks/useDashboard';
 import { ActiveTab, WorkspaceSelection } from '../types';

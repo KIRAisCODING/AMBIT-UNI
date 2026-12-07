@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  LayoutDashboard, Inbox, Folder, Clock, Brain, Calendar, BarChart3, Settings, X, 
+  LayoutDashboard, Inbox, Brain, Calendar, BarChart3, Settings, X, 
   ChevronRight, ChevronDown, Sparkles, Plus, Trash2, FolderOpen, 
   FolderKanban, Hash, FileText, PanelLeftClose, CheckSquare
 } from 'lucide-react';

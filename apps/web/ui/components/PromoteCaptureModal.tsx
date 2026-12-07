@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, FileText, CheckSquare, Sparkles, Folder, Calendar, Tag, AlertCircle } from 'lucide-react';
+import { X, CheckCircle2, FileText, CheckSquare, Sparkles, Folder, Tag, AlertCircle } from 'lucide-react';
 import { Capture, AreaHierarchy, TaskPriority } from '../types';
 import { PromoteCaptureOptions } from '../hooks/useCaptures';
 

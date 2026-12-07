@@ -150,7 +150,7 @@ export default function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         const errorData = await response.json();
         setErrorMsg(errorData.error || "Failed to submit feedback. Please try again.");
       }
-    } catch (err) {
+    } catch {
       setErrorMsg("Network error. Please check your connection and try again.");
     } finally {
       setIsSubmitting(false);

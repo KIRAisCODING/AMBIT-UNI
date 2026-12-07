@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, Sparkles, Brain, PanelLeft } from 'lucide-react';
-import { ActiveTab, BrainItem, Habit, AreaHierarchy, WorkspaceSelection } from './types';
+import { Menu } from 'lucide-react';
+import { ActiveTab, BrainItem, Habit, WorkspaceSelection } from './types';
 
 // Custom Hooks
 import { useSettings } from './hooks/useSettings';
 import { useAreas } from './hooks/useAreas';
-import { useProjects } from './hooks/useProjects';
 import { useTasks } from './hooks/useTasks';
 import { useHabits } from './hooks/useHabits';
 import { useCalendar } from './hooks/useCalendar';
@@ -74,7 +73,7 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
   const { hierarchy, updateHierarchy, createSubProject } = useAreas();
   const { tasks, items, createTask, updateTask, deleteTask, assignTask, reorderTasks, refreshTasks } = useTasks();
   const { habits, addHabit, toggleHabitDay, deleteHabit, updateHabit } = useHabits();
-  const { scheduleTask, refreshCalendar } = useCalendar();
+  const { refreshCalendar } = useCalendar();
   const { createCapture, refreshCaptures } = useCaptures();
   const { createNote, notes, deleteNote } = useNotes();
 
@@ -115,11 +114,9 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
     newItem: Omit<BrainItem, 'id' | 'createdAt'>, 
     runAI: boolean
   ) => {
-    let smartSummary: string | undefined = undefined;
-
     if (runAI) {
       try {
-        const response = await fetch('/api/brain/analyze', {
+        await fetch('/api/brain/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -127,11 +124,6 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
             type: newItem.type
           })
         });
-
-        if (response.ok) {
-          const aiData = await response.json();
-          smartSummary = aiData.smartSummary;
-        }
       } catch (err) {
         console.warn("AI extraction bypassed due to network or offline mode:", err);
       }
@@ -189,12 +181,6 @@ function Workspace({ settings, updateSettings, resetData, logout, user }: Worksp
   const handleAssignItem = async (id: string, areaId: string, projectId: string, subProjectId?: string, tags?: string[]) => {
     await assignTask(id, areaId, projectId, subProjectId, tags);
     await refreshCalendar();
-  };
-
-  // 5. Schedule date on calendar
-  const handleScheduleItem = async (id: string, dateStr: string) => {
-    await scheduleTask(id, dateStr);
-    await refreshTasks();
   };
 
   // 6. Habit operations

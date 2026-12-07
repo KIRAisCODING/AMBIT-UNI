@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  Check, Calendar, Tag, Plus, ArrowLeft, ArrowUpRight, AlertCircle, Trash2, Edit2, 
-  CheckCircle2, Circle, Eye, Sparkles, AlertTriangle, GripVertical, Folder, FolderKanban, X,
+  Check, Calendar, Plus, ArrowUpRight, Trash2, Edit2, 
+  CheckCircle2, Circle, Folder, FolderKanban, X,
   FileText, Brain, Zap, CheckSquare
 } from 'lucide-react';
-import { BrainItem, ItemType, AreaHierarchy, Note, Habit, WorkspaceSelection } from '../types';
+import { BrainItem, AreaHierarchy, Note, Habit, WorkspaceSelection } from '../types';
 import EditInboxItemModal from './EditInboxItemModal';
 
 interface WorkspaceViewProps {
@@ -170,23 +170,18 @@ export default function WorkspaceView({
   const [newTaskPriority, setNewTaskPriority] = useState<NonNullable<BrainItem['priority']>>('medium');
   const [newTaskDate, setNewTaskDate] = useState('');
   const [newTaskTags, setNewTaskTags] = useState<string[]>([]);
-  const [newTagInput, setNewTagInput] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [editingModalItem, setEditingModalItem] = useState<BrainItem | null>(null);
 
   // Inline editing state for expanded tasks
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editContent, setEditContent] = useState('');
-  const [editPriority, setEditPriority] = useState<NonNullable<BrainItem['priority']>>('medium');
-  const [editDate, setEditDate] = useState('');
 
   // Note creator state in workspace
   const [showNewNoteForm, setShowNewNoteForm] = useState(false);
   const [newNoteTitle, setNewNoteTitle] = useState('');
   const [newNoteContent, setNewNoteContent] = useState('');
   const [newNoteTags, setNewNoteTags] = useState<string[]>([]);
-  const [noteTagInput, setNoteTagInput] = useState('');
+  const [, setNoteTagInput] = useState('');
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
 
   // Habit creator state in workspace
@@ -263,34 +258,6 @@ export default function WorkspaceView({
     } else {
       setExpandedId(id);
       setEditingId(null);
-    }
-  };
-
-  const startEditing = (item: BrainItem) => {
-    setEditingId(item.id);
-    setEditTitle(item.title || item.content.split(' ').slice(0, 6).join(' ') + '...');
-    setEditContent(item.content);
-    setEditPriority(item.priority || 'medium');
-    setEditDate(item.scheduledDate || '');
-  };
-
-  const saveEdit = (id: string) => {
-    onUpdateTask(id, {
-      title: editTitle,
-      content: editContent,
-      priority: editPriority,
-      scheduledDate: editDate || undefined
-    });
-    setEditingId(null);
-  };
-
-  const handleAddTagToNewTask = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && newTagInput.trim()) {
-      e.preventDefault();
-      if (!newTaskTags.includes(newTagInput.trim())) {
-        setNewTaskTags([...newTaskTags, newTagInput.trim()]);
-      }
-      setNewTagInput('');
     }
   };
 
