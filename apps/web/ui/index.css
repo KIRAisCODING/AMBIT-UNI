@@ -1,6 +1,16 @@
 @import "tailwindcss" source("../");
 
+/*
+ * Tailwind v4's default `dark` variant follows the OS (prefers-color-scheme).
+ * AMBIT's theme is an explicit app setting that toggles `.dark` on <html>, so the
+ * variant must follow that class instead - otherwise `dark:` utilities fire on a
+ * light-OS machine in dark mode and vice versa, and semi-transparent dark
+ * backdrops land on white cards.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
   --font-headline: "Hanken Grotesk", "Inter", sans-serif;
   --font-body: "Inter", sans-serif;
 
@@ -50,6 +60,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Semantic Theme Tokens - DARK MODE */
   --bg-app: #121212;
   --surface: #1B1B1B;

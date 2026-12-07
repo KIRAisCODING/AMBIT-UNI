@@ -1,3 +1,4 @@
+import DataErrorNotice from "./DataErrorNotice";
 import React, { useState, useEffect } from 'react';
 import { 
   Plus, Check, Trash2, Award, Zap, CalendarDays, Edit2, History, X, Sparkles, ChevronRight, BarChart3, AlertCircle, RefreshCw
@@ -11,6 +12,9 @@ interface HabitsViewProps {
   onDeleteHabit: (id: string) => void;
   onUpdateHabit: (id: string, updates: Partial<Habit>) => Promise<Habit>;
   hierarchy: AreaHierarchy[];
+  /** Load failure from the habits hook; rendered so an empty list is not mistaken for "no habits". */
+  error?: string | null;
+  onRetry?: () => void | Promise<unknown>;
 }
 
 const WEEKDAY_OPTIONS: { value: number; short: string; label: string }[] = [
@@ -47,7 +51,9 @@ export default function HabitsView({
   onToggleHabitDay, 
   onDeleteHabit,
   onUpdateHabit,
-  hierarchy
+  hierarchy,
+  error = null,
+  onRetry,
 }: HabitsViewProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedAreaId, setSelectedAreaId] = useState<string>('');
@@ -194,6 +200,9 @@ export default function HabitsView({
 
   return (
     <div className="w-full max-w-[1440px] mx-auto animate-fade-in pb-16">
+      {error ? (
+        <DataErrorNotice title="Could not load habits" message={error} onRetry={onRetry} />
+      ) : null}
       
       {/* Habits Header & Metrics Section */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">

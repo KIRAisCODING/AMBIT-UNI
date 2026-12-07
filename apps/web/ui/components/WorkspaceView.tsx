@@ -1,3 +1,4 @@
+import { safeConfirm } from "../lib/confirm";
 import React, { useState } from 'react';
 import { 
   Check, Calendar, Tag, Plus, ArrowLeft, ArrowUpRight, AlertCircle, Trash2, Edit2, 
@@ -862,7 +863,12 @@ export default function WorkspaceView({
                           <Edit2 size={14} />
                         </button>
                         <button
-                          onClick={() => onDeleteItem(item.id)}
+                          onClick={() => {
+                            const label = item.title?.trim() || item.content.slice(0, 40);
+                            if (safeConfirm(`Delete "${label}" permanently? This cannot be undone.`)) {
+                              void onDeleteItem(item.id);
+                            }
+                          }}
                           className="p-1.5 text-textSecondary hover:text-red-500 hover:bg-surfaceSecondary rounded-lg transition-colors cursor-pointer"
                           title="Delete Task"
                         >

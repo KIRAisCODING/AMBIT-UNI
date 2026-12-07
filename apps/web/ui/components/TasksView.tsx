@@ -1,3 +1,5 @@
+import DataErrorNotice from "./DataErrorNotice";
+import { safeConfirm } from "../lib/confirm";
 import React, { useState } from 'react';
 import { 
   CheckSquare, Plus, Search, Tag, Folder, AlertCircle, CheckCircle2, Circle, 
@@ -15,6 +17,9 @@ interface TasksViewProps {
   onToggleComplete: (id: string) => Promise<void>;
   onAssignTask: (id: string, areaId: string, projectId: string, subProjectId?: string, tags?: string[]) => Promise<any>;
   initialFilter?: string; // 'all' | 'unassigned' | areaId
+  /** Load failure from the tasks hook; rendered instead of the empty state. */
+  error?: string | null;
+  onRetry?: () => void | Promise<unknown>;
 }
 
 export default function TasksView({
@@ -26,6 +31,8 @@ export default function TasksView({
   onToggleComplete,
   onAssignTask,
   initialFilter = 'all',
+  error = null,
+  onRetry,
 }: TasksViewProps) {
   const [selectedFilter, setSelectedFilter] = useState<string>(initialFilter);
   const [searchQuery, setSearchQuery] = useState('');
@@ -196,6 +203,13 @@ export default function TasksView({
 
   return (
     <div className="w-full max-w-[1440px] mx-auto animate-fade-in relative p-6 md:p-8 rounded-[32px] overflow-hidden border border-border/40 shadow-sm">
+      {error ? (
+        <DataErrorNotice
+          title="Could not load tasks"
+          message={error}
+          onRetry={onRetry}
+        />
+      ) : null}
       {/* Background Gradient */}
       <div 
         className="absolute inset-0 -z-10 bg-gradient-to-t from-surface/95 via-surface/80 to-surface/35 backdrop-blur-md pointer-events-none"
@@ -616,7 +630,16 @@ export default function TasksView({
                   </button>
 
                   <button
-                    onClick={() => onDeleteTask(task.id)}
+                    onClick={() => {
+                      const content =
+                        "content" in task && typeof task.content === "string"
+                          ? task.content.slice(0, 40)
+                          : "";
+                      const label = task.title?.trim() || content || "this task";
+                      if (safeConfirm(`Delete "${label}" permanently? This cannot be undone.`)) {
+                        void onDeleteTask(task.id);
+                      }
+                    }}
                     className="p-1.5 text-textSecondary hover:text-red-500 hover:bg-surfaceSecondary rounded-lg transition-colors cursor-pointer"
                     title="Delete Task"
                   >

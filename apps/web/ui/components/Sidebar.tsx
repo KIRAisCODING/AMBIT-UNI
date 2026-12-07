@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { safeConfirm } from "../lib/confirm";
 import { 
   LayoutDashboard, Inbox, Folder, Clock, Brain, Calendar, BarChart3, Settings, X, 
   ChevronRight, ChevronDown, Sparkles, Plus, Trash2, FolderOpen, 
@@ -20,15 +21,6 @@ interface SidebarProps {
   onClose: () => void;
   onOpenChat: () => void;
 }
-
-const safeConfirm = (message: string): boolean => {
-  try {
-    return window.confirm(message);
-  } catch (err) {
-    console.warn("confirm() blocked or failed, defaulting to true:", err);
-    return true;
-  }
-};
 
 
 export default function Sidebar({ 
