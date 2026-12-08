@@ -32,9 +32,8 @@ export async function GET(
 
     return NextResponse.json(mapTaskToResponse(task));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -112,11 +111,10 @@ export async function PATCH(
       } else {
         try {
           updateData.dueDate = parseISODateTime(rawDate);
-        } catch (err) {
+        } catch {
           return NextResponse.json(
             {
-              error:
-                err instanceof Error ? err.message : "Invalid dueDate value.",
+              error: "Invalid dueDate value.",
             },
             { status: 400 }
           );
@@ -220,9 +218,8 @@ export async function PATCH(
 
     return NextResponse.json(mapTaskToResponse(updatedTask));
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -251,8 +248,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

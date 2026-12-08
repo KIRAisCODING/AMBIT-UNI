@@ -36,9 +36,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json(mapped);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -81,8 +80,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(serializeCapture(capture), { status: 201 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

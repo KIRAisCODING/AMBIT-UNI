@@ -452,8 +452,9 @@ export async function GET(req: Request) {
       nextWeekSuggestions: nextWeekSuggestions.slice(0, 4),
     });
   } catch (error) {
+    console.error("Unhandled API error", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: "Internal server error" },
       { status: 500 },
     );
   }

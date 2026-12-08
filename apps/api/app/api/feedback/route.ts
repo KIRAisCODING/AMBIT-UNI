@@ -159,8 +159,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, id: feedback.id });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Unhandled API error", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

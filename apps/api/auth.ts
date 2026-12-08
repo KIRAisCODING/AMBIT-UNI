@@ -21,18 +21,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
   ],
   session: {
-    strategy: "jwt",
+    // Database-backed sessions so logout revokes the session server-side.
+    // A captured cookie stops working as soon as its session row is deleted.
+    strategy: "database",
+    maxAge: 60 * 60 * 12,
   },
   callbacks: {
-    jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-      }
-      return token;
-    },
-    session({ session, token }) {
-      if (session.user && token) {
-        session.user.id = token.id as string;
+    session({ session, user }) {
+      if (session.user && user) {
+        session.user.id = user.id;
       }
       return session;
     },
