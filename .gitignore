@@ -5,3 +5,10 @@ dist/
 .env.local
 .DS_Store
 *.log
+
+# Security scan artifacts and reports
+SECURITY_FINDINGS.md
+scan/
+*.sarif
+shannon-report*/
+pentagi-*/
